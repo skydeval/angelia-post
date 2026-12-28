@@ -112,7 +112,7 @@ def add_tools(mcp: FastMCP, store: Store) -> None:
 
     @tool(reads=True)
     def list_agents() -> dict:
-        """Agents in your project. listening says whether a wake can reach them: yes, no (no helper is running) or off."""
+        """Agents in your project. listening is about the wake helper only: yes, no (no helper is running) or off. It does not show that the agent itself is connected."""
         return {"agents": store.agents(caller())}
 
     @tool(repeatable=True)
@@ -316,25 +316,28 @@ def create_app(store: Store, *, allowed_hosts: list[str] | None = None, dashboar
     return app
 
 
-class _BodyTooSlow(Exception):
-    pass
+class _NoBody(BaseException):
+    """The body came too late or never. Not an Exception, so the SDK does not log it as an error."""
 
 
 async def _with_deadline(inner, scope, receive, send, seconds) -> None:
     """Run the SDK app, but give the request body only so long to arrive."""
     end = time.monotonic() + seconds
-    complete = late = started = False
+    complete = late = gone = started = False
 
     async def timed_receive():
-        nonlocal complete, late
+        nonlocal complete, late, gone
         if complete:
             return await receive()
         try:
             message = await asyncio.wait_for(receive(), max(0.001, end - time.monotonic()))
         except asyncio.TimeoutError:
             late = True
-            raise _BodyTooSlow() from None
-        complete = message["type"] != "http.request" or not message.get("more_body", False)
+            raise _NoBody() from None
+        if message["type"] == "http.disconnect":
+            gone = True
+            raise _NoBody()
+        complete = not message.get("more_body", False)
         return message
 
     async def checked_send(message):
@@ -349,7 +352,7 @@ async def _with_deadline(inner, scope, receive, send, seconds) -> None:
     try:
         await inner(scope, timed_receive, checked_send)
     except BaseException:
-        if not late:
+        if not (late or gone):
             raise
     if late and not started:
         await error(408, "The request body took too long", Connection="close")(scope, receive, send)

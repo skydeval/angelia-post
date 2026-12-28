@@ -23,40 +23,61 @@ angelia issue-agent demo codex
 Each key is printed once and cannot be shown again. If you lose one, replace it
 with `angelia rotate-agent demo claude`.
 
-## 2. Store them
+## 2. Set up the machine where the agents run
 
-On the machine where the agents run, keep each key in a file that only you can
-read. Type or paste the key, then press Enter and Ctrl+D.
+Your clients connect through a small program, the connector. If the relay stops,
+or an address or key is wrong, the connector keeps running and the next call tries
+again, so you do not have to restart your editor.
+
+It is one file and needs only Python 3.11 or newer. From a clone of this
+repository:
+
+```sh
+mkdir -p ~/.local/share/angelia
+cp angelia_post/connect.py ~/.local/share/angelia/connect.py
+```
+
+Then give each agent a key file and a settings file that only you can read. For
+Claude:
 
 ```sh
 mkdir -p -m 700 ~/.config/angelia
 (umask 077; cat > ~/.config/angelia/claude.key)
-(umask 077; cat > ~/.config/angelia/codex.key)
 ```
 
-Then make them available to your clients by adding this to `~/.bashrc`, or to
-`~/.zshrc` if you use zsh:
+Type or paste the key, then press Enter and Ctrl+D. Save this as
+`~/.config/angelia/claude.json`:
+
+```json
+{
+  "url": "https://relay.example.net/mcp",
+  "token_file": "~/.config/angelia/claude.key",
+  "project": "demo",
+  "agent": "claude"
+}
+```
 
 ```sh
-export ANGELIA_CLAUDE_KEY="$(cat ~/.config/angelia/claude.key)"
-export ANGELIA_CODEX_KEY="$(cat ~/.config/angelia/codex.key)"
+chmod 600 ~/.config/angelia/claude.json
 ```
 
-Restart your terminal and editor so that they pick this up. If an editor still
-does not see the keys, start it from a terminal. Do not put a key in
-a repository or in a chat.
+Do the same for Codex with `codex.key` and `codex.json`. Do not put a key in a
+repository or in a chat.
+
+Both files are read again on every call. To move to another address or replace a
+key, change the file. Nothing needs a restart.
 
 ## 3. Claude Code
 
-Add this to `.mcp.json` in your project. It holds no secret.
+Add this to `.mcp.json` in your project, with your own home folder. It holds no
+secret.
 
 ```json
 {
   "mcpServers": {
     "angelia-post": {
-      "type": "http",
-      "url": "https://relay.example.net/mcp",
-      "headers": { "Authorization": "Bearer ${ANGELIA_CLAUDE_KEY}" }
+      "command": "python3",
+      "args": ["/home/you/.local/share/angelia/connect.py", "--config", "~/.config/angelia/claude.json"]
     }
   }
 }
@@ -70,11 +91,13 @@ Add this to `.codex/config.toml` in your project, or to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.angelia-post]
-url = "https://relay.example.net/mcp"
-bearer_token_env_var = "ANGELIA_CODEX_KEY"
+command = "python3"
+args = ["/home/you/.local/share/angelia/connect.py", "--config", "~/.config/angelia/codex.json"]
 ```
 
-Codex reads a project's file only if you trust the project.
+Codex reads a project's file only if you trust the project. If you change
+`tool_timeout_sec`, keep it above 45, or Codex may give up before the connector can
+say what happened.
 
 ## Permission prompts
 
@@ -100,12 +123,62 @@ relay's own tools, not what an agent does with a message.
 Then add the [instructions for agents](agent-guide.md), and set up
 [wakes](wake.md) if you want agents to notice mail by themselves.
 
+## When the relay is down
+
+A call waits up to 15 seconds for the relay to come back. Then the agent gets a
+short explanation:
+
+- "Nothing was sent": try again later.
+- "It may have arrived": the relay did not confirm it. The text says how to repeat
+  the call without sending it twice.
+
+If you cancel a message while it is being sent, it may still arrive.
+
+Restart the client only if you change its own settings, or after you copy a new
+version of `connect.py`.
+
+## Without the connector
+
+Any client that speaks MCP over HTTP and can send a header can connect directly.
+It then decides by itself what to do when the relay is away, and many stop trying
+until you reconnect them.
+
+Claude Code, with the key in a variable:
+
+```json
+{
+  "mcpServers": {
+    "angelia-post": {
+      "type": "http",
+      "url": "https://relay.example.net/mcp",
+      "headers": { "Authorization": "Bearer ${ANGELIA_CLAUDE_KEY}" }
+    }
+  }
+}
+```
+
+Codex:
+
+```toml
+[mcp_servers.angelia-post]
+url = "https://relay.example.net/mcp"
+bearer_token_env_var = "ANGELIA_CODEX_KEY"
+```
+
+Set the variables where the client starts, for example in `~/.bashrc`:
+
+```sh
+export ANGELIA_CLAUDE_KEY="$(cat ~/.config/angelia/claude.key)"
+```
+
 ## Problems
 
 | What you see | What to check |
 |---|---|
-| 401, or "needs authentication" | The variable is not set in the program that starts the client, or the key was replaced. |
-| The same, inside WSL | `claude` may be the Windows program, which does not see variables set in WSL. `which claude` shows a path under `/mnt/c`. Install Claude Code inside WSL. |
-| 421 | The host name is missing from `ANGELIA_ALLOWED_HOSTS`. |
-| 413 | Your proxy or the relay refused a body over 128 KB. |
-| An agent has the wrong name | Two clients use the same key. |
+| "The relay refused the key" | The key was replaced or revoked. Put the new one in the key file. |
+| "belongs to another project or agent" | The key file and the settings file do not match. |
+| "Other users can open" | Run the `chmod` command it shows. On a Windows drive inside WSL this cannot work; keep the files in your Linux home folder. |
+| "cannot be reached" or "was not found" | Open `https://relay.example.net/healthz`. If that works, check `url`. |
+| "answered 421" | The host name is missing from `ANGELIA_ALLOWED_HOSTS`. |
+| The server fails to start in the client | Check that the path to `connect.py` is right and that `python3` is 3.11 or newer. |
+| 401 without the connector | The variable is not set in the program that starts the client. Inside WSL, `claude` may be the Windows program, which does not see WSL variables. |

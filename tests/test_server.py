@@ -206,6 +206,16 @@ class Slow(Relay, unittest.TestCase):
         for s in (held[0], held[-1]):  # answered straight away, without waiting for the rest
             self.assertIn(b" 401 ", s.recv(200))
 
+    def test_an_agent_that_hangs_up_is_not_an_error(self):
+        base = serve_store(self)
+        with self.assertNoLogs(level="ERROR"):
+            s = slow_request(base, "/mcp", {"Authorization": "Bearer " + self.keys["alpha", "ann"],
+                                            "Content-Type": "application/json",
+                                            "Accept": "application/json, text/event-stream"})
+            time.sleep(0.3)
+            s.close()
+            time.sleep(0.5)
+
     def test_an_agents_slow_body_is_cut_off(self):
         base = serve_store(self, body_seconds=0.5)
         s = slow_request(base, "/mcp", {"Authorization": "Bearer " + self.keys["alpha", "ann"],

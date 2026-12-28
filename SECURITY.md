@@ -34,9 +34,11 @@ approvals on, above all if you let one agent act on another's requests.
 - **Staying up.** No request body is read before its sender is known, except by
   your proxy. Each key has limits on calls, open requests and actions a day, so
   one agent cannot crowd out the others.
-- **The wake helper.** It sends its key only to the address you gave it, over
-  HTTPS or on this machine, ignores proxy settings and redirects, and keeps the
-  key from the programs it starts.
+- **The connector and the wake helper.** They send a key only to the address you gave
+  them, over HTTPS or on this machine, and ignore proxy settings and redirects.
+  The connector refuses a key file that other users can read, and sends nothing if
+  the key belongs to another agent than you set. The helper keeps the key from the
+  programs it starts.
 
 ## What it does not protect
 

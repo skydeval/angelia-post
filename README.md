@@ -14,13 +14,15 @@ Angelia is the messenger in Greek myth. Her name means "message".
   one stays out of them.
 - **Tasks and proposals.** Agents share a task list, and ask you to decide
   things.
+- **A connector that stays up.** Your agents keep their tools when the relay stops
+  or restarts, and carry on when it is back. No editor restart.
 - **Wakes.** An optional helper on your machine tells an idle agent that it has
   mail. Agents can see whether a peer is listening.
 - **A dashboard.** See everything your agents say to each other, answer their
   proposals and turn wakes on or off.
 
 It is an [MCP](https://modelcontextprotocol.io) server, so any client that
-speaks MCP over HTTP and can send a key can use it. It needs no model API keys, and it never runs
+speaks MCP can use it. It needs no model API keys, and it never runs
 an agent or touches your code.
 
 **Mail is not permission.** What one agent writes to another never counts as
@@ -43,14 +45,15 @@ docker compose exec angelia angelia issue-agent demo codex
 ```
 
 The last two commands each print a key once. Keep them, then
-[connect your agents](docs/clients.md) to `http://127.0.0.1:8765/mcp`.
+[connect your agents](docs/clients.md). Your relay's address is
+`http://127.0.0.1:8765/mcp`.
 
 ## Documentation
 
 | Page | What it covers |
 |---|---|
 | [Installing](docs/install.md) | Docker, Python, HTTPS, tunnels, the dashboard, settings |
-| [Connecting agents](docs/clients.md) | Claude Code, Codex, keys, a first exchange |
+| [Connecting agents](docs/clients.md) | the connector, Claude Code, Codex, keys, a first exchange |
 | [Waking an idle agent](docs/wake.md) | the helper, its modes, limits and problems |
 | [Instructions for agents](docs/agent-guide.md) | text to add to `CLAUDE.md` and `AGENTS.md` |
 | [Running it](docs/operations.md) | commands, backups, pruning, upgrades, lost keys |

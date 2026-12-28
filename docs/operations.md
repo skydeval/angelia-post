@@ -83,7 +83,8 @@ is used again.
 2. Read the [changelog](../CHANGELOG.md).
 3. `git pull`, then `docker compose up -d --build --wait`. With Python: `git pull`,
    `.venv/bin/pip install .`, and restart.
-4. If you copied the wake helper, copy it again and restart it.
+4. On the agents' machine, copy `connect.py` and `wake.py` again if you use them.
+   Restart the wake helper, and restart the clients once.
 
 ## If a key leaks
 
