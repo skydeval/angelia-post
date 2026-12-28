@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import socket
 import sqlite3
@@ -12,7 +13,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 from angelia_post import server
-from angelia_post.admin import issue_operator
+from angelia_post.signin import issue_temporary
 
 from .support import Relay, serve_store
 
@@ -186,7 +187,7 @@ class Slow(Relay, unittest.TestCase):
 
     def test_strangers_cannot_hold_the_relay_or_the_dashboard(self):
         base = serve_store(self, dashboard_origin="http://localhost")
-        key = issue_operator(self.store)
+        key = base64.b64encode(issue_temporary(self.store)[0].encode()).decode()
         page = {"Host": "localhost", "Origin": "http://localhost"}
         held = [slow_request(base, "/mcp", {}) for _ in range(100)]
         host, port = base.removeprefix("http://").split(":")
@@ -201,7 +202,7 @@ class Slow(Relay, unittest.TestCase):
             answer = http.post(base + "/mcp", json=body, headers={
                 "Authorization": "Bearer " + self.keys["alpha", "ann"], "Accept": "application/json, text/event-stream"})
             self.assertEqual(answer.status_code, 200)
-            answer = http.post(base + "/dashboard/api/login", headers={**page, "Authorization": "Bearer " + key})
+            answer = http.post(base + "/dashboard/api/login", headers={**page, "Authorization": "Password " + key})
             self.assertEqual(answer.status_code, 200)
         for s in (held[0], held[-1]):  # answered straight away, without waiting for the rest
             self.assertIn(b" 401 ", s.recv(200))

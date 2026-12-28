@@ -55,13 +55,15 @@ main:focus { outline: none; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .error { color: var(--bad); }
 .error:empty { display: none; }
+.note { color: var(--accent); margin-bottom: 1rem; }
+.note:empty { display: none; }
 .warning { color: var(--warn); margin-bottom: 1rem; }
 .label { color: var(--quiet); font-size: 0.875rem; margin-bottom: 0.5rem; }
 .logo { font-size: 1.25rem; font-weight: 700; }
 .logo span { color: var(--accent); }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .noscript { padding: 2rem; }
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.unseen, input.unseen { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .skip { position: absolute; left: -100vw; padding: 0.7rem; background: var(--panel); color: var(--accent); z-index: 1; }
 .skip:focus { left: 0.5rem; top: 0.5rem; }
 
@@ -76,6 +78,7 @@ main:focus { outline: none; }
   background: var(--panel);
 }
 .card h1 { margin-top: 1rem; }
+.card > button { margin-top: 0.75rem; }
 
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
 .side {
@@ -90,7 +93,9 @@ main:focus { outline: none; }
   border-right: 1px solid var(--line);
   background: var(--side);
 }
-.side > button { margin-top: auto; }
+.side-end { margin-top: auto; }
+.stack { display: grid; gap: 0.5rem; }
+.card .stack { margin-top: 0.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 #projects { display: grid; gap: 0.4rem; }
 #projects button { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%; background: none; border-color: transparent; text-align: left; }
 #projects button:hover { background: #1a2635; }
@@ -115,6 +120,12 @@ main:focus { outline: none; }
 .panel > h2 { margin-bottom: 0.25rem; }
 .panel li { display: grid; gap: 0.35rem; justify-items: start; padding: 0.9rem 0; border-top: 1px solid var(--line); }
 .panel ul { margin-top: 0.75rem; }
+.panel form { display: grid; }
+.panel form > button { justify-self: start; margin-top: 1rem; }
+.panel form .error, .panel form .quiet { margin-top: 0.4rem; }
+.panel ol { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.panel ol li { display: list-item; padding: 0; border: 0; }
+.copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
 .item-title { display: flex; justify-content: space-between; align-items: start; gap: 0.75rem; width: 100%; }
 
 .badge { flex: none; padding: 0.1rem 0.5rem; border: 1px solid currentcolor; border-radius: 0.4rem; font-size: 0.8125rem; font-weight: 600; color: var(--quiet); }

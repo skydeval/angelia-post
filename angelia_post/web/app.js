@@ -89,6 +89,7 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const error = new Error(answer.error || `The relay answered ${response.status}.`);
     error.status = response.status;
+    error.code = answer.code;
     throw error;
   }
   return answer;
@@ -97,6 +98,34 @@ async function api(path, options = {}) {
 const post = (path, value) =>
   api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
 
+// What a sign-in with an account came back with. The relay sends only these words.
+const RESULTS = {
+  connected: "Connected. You can now sign in with this account.",
+  cancelled: "You cancelled at the other site. Nothing changed.",
+  expired: "That took too long or was used before. Try again.",
+  "wrong-account": "That is not the account that is connected here.",
+  busy: "Too many sign-ins at once. Try again in a moment.",
+  unreachable: "The account’s server cannot be reached. Try again later.",
+  refused: "The account’s server did not accept this. Check the settings and try again.",
+};
+let result = RESULTS[location.hash.slice(1)] || "";
+if (location.hash) history.replaceState(null, "", location.pathname);
+
+async function showAccounts() {
+  const { accounts } = await api("signin").catch(() => ({ accounts: [] }));
+  for (const button of document.querySelectorAll("[data-signin]")) button.hidden = !accounts.includes(button.dataset.signin);
+  $("login-accounts").hidden = !accounts.length;
+}
+
+function showSetup() {
+  latest += 1;
+  signedIn = false;
+  $("login").hidden = $("app").hidden = true;
+  $("setup").hidden = false;
+  document.title = "Choose your password – Angelia Post";
+  $("setup-new").focus();
+}
+
 function showLogin() {
   const wasSignedIn = signedIn;
   latest += 1;
@@ -104,11 +133,16 @@ function showLogin() {
   wanted = data = null;
   if ($("dialog").open) $("dialog").close();
   $("view").replaceChildren();
-  $("app").hidden = true;
+  for (const form of document.querySelectorAll("#settings form, #setup form")) form.reset();
+  view = "overview";
+  $("app").hidden = $("setup").hidden = true;
   $("login").hidden = false;
   document.title = "Sign in – Angelia Post";
   $("key").focus();
   if (wasSignedIn) announce("Signed out.");
+  $("login-error").textContent = result;
+  result = "";
+  showAccounts();
 }
 
 async function refresh(project = wanted) {
@@ -129,6 +163,11 @@ async function refresh(project = wanted) {
     $("updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
     render();
     if (first) $("content").focus();
+    if (first && result) {
+      await openSettings();
+      $("settings-note").textContent = result;
+      result = "";
+    }
     if (before && before.selected !== next.selected) announce(`Showing ${next.selected}`);
     else if (before && next.counts) {
       const more = next.counts.unread - before.counts.unread;
@@ -141,6 +180,7 @@ async function refresh(project = wanted) {
     if (request !== latest) return false;
     wanted = data && data.selected;
     if (error.status === 401) showLogin();
+    else if (error.code === "password_required") showSetup();
     else if (signedIn) $("error").textContent = error.message;
     else {
       showLogin();
@@ -272,13 +312,19 @@ function focusKey(key) {
 
 function render() {
   const project = data.selected;
+  const settings = view === "settings";
   // A redraw can replace the focused button, so put focus back where it was.
   const active = document.activeElement;
   const key = active && active.dataset ? active.dataset.key : null;
   const { scrollX, scrollY } = window;
 
-  document.title = `${project || "Projects"} – Angelia Post`;
-  $("title").textContent = project || "No projects yet";
+  const title = settings ? "Sign-in settings" : project || "No projects yet";
+  document.title = `${title} – Angelia Post`;
+  $("title").textContent = title;
+  $("settings").hidden = !settings;
+  $("view").hidden = settings;
+  if (settings) $("settings-open").setAttribute("aria-current", "page");
+  else $("settings-open").removeAttribute("aria-current");
   put(
     $("projects"),
     data.projects.map((entry) =>
@@ -290,8 +336,11 @@ function render() {
           {
             type: "button",
             "data-key": `project:${entry.id}`,
-            "aria-current": entry.id === project ? "true" : null,
-            onclick: () => refresh(entry.id),
+            "aria-current": entry.id === project && !settings ? "true" : null,
+            onclick: () => {
+              if (view === "settings") view = "overview";
+              refresh(entry.id);
+            },
           },
           el("span", { text: entry.id }),
           el("small", { text: entry.agents === 1 ? "1 agent" : `${entry.agents} agents` }),
@@ -305,8 +354,10 @@ function render() {
     if (button.dataset.view === view) button.setAttribute("aria-current", "true");
     else button.removeAttribute("aria-current");
   }
-  $("views").hidden = $("stats").hidden = !project;
-  if (project) {
+  $("views").hidden = $("stats").hidden = settings || !project;
+  if (settings) {
+    // Its forms are part of the page, so that a redraw never clears what was typed.
+  } else if (project) {
     const counts = [
       ["Unread messages", data.counts.unread],
       ["Open tasks", data.counts.open_tasks],
@@ -409,10 +460,9 @@ $("login-form").onsubmit = async (event) => {
   button.disabled = true;
   $("login-error").textContent = "";
   try {
-    const key = $("key").value.trim();
-    // A header cannot carry every character, and a real key never has them.
-    if (!/^[\x21-\x7e]+$/.test(key)) throw new Error("Invalid operator key");
-    await api("login", { method: "POST", headers: { Authorization: `Bearer ${key}` } });
+    // A header carries only simple characters, so the password travels as base64.
+    const key = btoa(String.fromCharCode(...new TextEncoder().encode($("key").value)));
+    await api("login", { method: "POST", headers: { Authorization: `Password ${key}` } });
     $("key").value = "";
     await refresh();
   } catch (error) {
@@ -422,6 +472,111 @@ $("login-form").onsubmit = async (event) => {
     button.disabled = false;
   }
 };
+
+for (const button of document.querySelectorAll("[data-signin]")) {
+  button.onclick = async () => {
+    button.disabled = true;
+    $("login-error").textContent = "";
+    try {
+      location.assign((await api(`oauth/start?provider=${button.dataset.signin}&purpose=signin`, { method: "POST" })).url);
+    } catch (error) {
+      $("login-error").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+// --- sign-in settings ------------------------------------------------------
+
+async function openSettings() {
+  const settings = await api("settings");
+  $("github-callback").value = settings.github_callback;
+  for (const name of ["github", "atproto"]) {
+    const account = settings.accounts[name];
+    $(`${name}-off`).hidden = !account;
+    $(`${name}-form`).hidden = Boolean(account) || (name === "atproto" && !settings.atproto_possible);
+    $(`${name}-name`).textContent = account ? account.name : "";
+  }
+  $("atproto-no").hidden = settings.atproto_possible || Boolean(settings.accounts.atproto);
+  $("settings-note").textContent = "";
+  view = "settings";
+  render();
+}
+
+$("settings-open").onclick = async () => {
+  try {
+    await openSettings();
+    $("content").focus();
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    else $("error").textContent = error.message;
+  }
+};
+
+$("github-copy").onclick = async () => {
+  $("github-callback").select();
+  try {
+    await navigator.clipboard.writeText($("github-callback").value);
+    announce("Copied.");
+  } catch {
+    announce("Selected. Copy it with your keyboard.");
+  }
+};
+
+// One form: check, send, and say what happened next to the fields.
+function onSubmit(id, action) {
+  const form = $(id);
+  const problem = $(`${id.replace("-form", "")}-error`);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = form.querySelector("[type=submit]");
+    if (button.disabled) return;
+    problem.textContent = "";
+    const value = Object.fromEntries(new FormData(form));
+    if ("again" in value && value.new !== value.again) {
+      problem.textContent = "The two new passwords are not the same.";
+      form.elements.again.focus();
+      return;
+    }
+    button.disabled = true;
+    try {
+      await action(value);
+    } catch (error) {
+      if (error.status === 401) showLogin();
+      else problem.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+const saved = async (form, text) => {
+  $(form).reset();
+  await openSettings();
+  $("settings-note").textContent = text;
+  $("content").focus();
+};
+
+onSubmit("setup-form", async (value) => {
+  await post("password", { new: value.new });
+  $("setup-form").reset();
+  $("setup").hidden = true;
+  await refresh();
+});
+onSubmit("password-form", async (value) => {
+  await post("password", { current: value.current, new: value.new });
+  await saved("password-form", "Password changed. Other browsers are signed out.");
+});
+for (const provider of ["github", "atproto"]) {
+  onSubmit(`${provider}-form`, async (value) => {
+    location.assign((await post(`oauth/start?provider=${provider}&purpose=connect`, value)).url);
+  });
+  onSubmit(`${provider}-off`, async (value) => {
+    await post("disconnect", { provider, password: value.password });
+    await saved(`${provider}-off`, "Disconnected.");
+  });
+}
 
 $("signout").onclick = async () => {
   try {

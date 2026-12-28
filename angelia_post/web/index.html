@@ -14,11 +14,31 @@
     <form id="login-form" class="card">
       <p class="logo"><span aria-hidden="true">✉</span> Angelia Post</p>
       <h1>Sign in</h1>
-      <p id="key-help" class="quiet">Use the dashboard key from <code>angelia issue-operator</code>. Agent keys do not work here.</p>
-      <label for="key">Dashboard key</label>
+      <p id="key-help" class="quiet">The first time, use the temporary password from <code>angelia issue-operator</code>.</p>
+      <input class="unseen" type="text" value="operator" autocomplete="username" aria-label="User name" tabindex="-1" readonly>
+      <label for="key">Password</label>
       <input id="key" type="password" required autocomplete="current-password" aria-describedby="key-help login-error">
       <p id="login-error" class="error" role="alert"></p>
       <button class="primary" type="submit">Sign in</button>
+      <div id="login-accounts" class="stack" hidden>
+        <button type="button" data-signin="github" hidden>Sign in with GitHub</button>
+        <button type="button" data-signin="atproto" hidden>Sign in with atproto</button>
+      </div>
+    </form>
+  </main>
+
+  <main id="setup" class="login" hidden>
+    <form id="setup-form" class="card">
+      <p class="logo"><span aria-hidden="true">✉</span> Angelia Post</p>
+      <h1>Choose your password</h1>
+      <p id="setup-help" class="quiet">At least 15 characters. A few random words work well. The temporary password stops working.</p>
+      <input class="unseen" type="text" value="operator" autocomplete="username" aria-label="User name" tabindex="-1" readonly>
+      <label for="setup-new">New password</label>
+      <input id="setup-new" name="new" type="password" required minlength="15" maxlength="256" autocomplete="new-password" aria-describedby="setup-help setup-error">
+      <label for="setup-again">New password again</label>
+      <input id="setup-again" name="again" type="password" required maxlength="256" autocomplete="new-password" aria-describedby="setup-error">
+      <p id="setup-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">Save and continue</button>
     </form>
   </main>
 
@@ -30,7 +50,10 @@
         <h2 id="projects-label" class="label">Projects</h2>
         <ul id="projects"></ul>
       </nav>
-      <button id="signout" type="button">Sign out</button>
+      <div class="stack side-end">
+        <button id="settings-open" type="button">Sign-in settings</button>
+        <button id="signout" type="button">Sign out</button>
+      </div>
     </header>
     <main id="content" tabindex="-1">
       <div class="top">
@@ -38,6 +61,7 @@
         <p class="refresh"><span id="updated" class="quiet"></span> <button id="refresh" type="button">Refresh</button></p>
       </div>
       <p id="error" class="error" role="alert"></p>
+      <p id="settings-note" class="note" role="status"></p>
       <p id="storage" class="warning" hidden></p>
       <dl id="stats" class="stats"></dl>
       <nav id="views" aria-label="Views">
@@ -48,6 +72,77 @@
         <button type="button" data-view="activity">Activity</button>
       </nav>
       <div id="view" class="grid"></div>
+      <div id="settings" class="grid" hidden>
+        <section class="panel">
+          <h2>Password</h2>
+          <p class="quiet">Your password always works, also when you connect an account. Changing it signs out every other browser.</p>
+          <form id="password-form">
+            <input class="unseen" type="text" value="operator" autocomplete="username" aria-label="User name" tabindex="-1" readonly>
+            <label for="password-current">Current password</label>
+            <input id="password-current" name="current" type="password" required autocomplete="current-password" aria-describedby="password-error">
+            <label for="password-new">New password</label>
+            <input id="password-new" name="new" type="password" required minlength="15" maxlength="256" autocomplete="new-password" aria-describedby="password-help password-error">
+            <p id="password-help" class="quiet">At least 15 characters.</p>
+            <label for="password-again">New password again</label>
+            <input id="password-again" name="again" type="password" required maxlength="256" autocomplete="new-password" aria-describedby="password-error">
+            <p id="password-error" class="error" role="alert"></p>
+            <button class="primary" type="submit">Change password</button>
+          </form>
+        </section>
+        <section class="panel">
+          <h2>GitHub</h2>
+          <form id="github-off" hidden>
+            <p>Connected as <strong id="github-name"></strong>. You can sign in with it.</p>
+            <label for="github-off-password">Your current password</label>
+            <input id="github-off-password" name="password" type="password" required autocomplete="current-password" aria-describedby="github-off-help github-off-error">
+            <p id="github-off-help" class="quiet">Disconnecting signs out every other browser.</p>
+            <p id="github-off-error" class="error" role="alert"></p>
+            <button type="submit">Disconnect GitHub</button>
+          </form>
+          <form id="github-form">
+            <ol>
+              <li>On GitHub, open Settings, Developer settings, OAuth Apps, and make a new app.</li>
+              <li>For the homepage use this page’s address. For the authorization callback URL use the one below.</li>
+              <li>Make a client secret, then paste the client ID and the secret here.</li>
+            </ol>
+            <label for="github-callback">Callback URL</label>
+            <div class="copy">
+              <input id="github-callback" type="text" readonly>
+              <button id="github-copy" type="button">Copy URL</button>
+            </div>
+            <label for="github-id">Client ID</label>
+            <input id="github-id" name="client_id" type="text" required maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="github-error">
+            <label for="github-secret">Client secret</label>
+            <input id="github-secret" name="secret" type="password" required maxlength="200" autocomplete="off" aria-describedby="github-help github-error">
+            <p id="github-help" class="quiet">It is stored in the relay’s database, and so in its backups. It is never shown again.</p>
+            <label for="github-password">Your current password</label>
+            <input id="github-password" name="password" type="password" required autocomplete="current-password" aria-describedby="github-error">
+            <p id="github-error" class="error" role="alert"></p>
+            <button class="primary" type="submit">Connect GitHub</button>
+          </form>
+        </section>
+        <section class="panel">
+          <h2>atproto</h2>
+          <p id="atproto-no" class="quiet" hidden>This needs a dashboard address with https and no port.</p>
+          <form id="atproto-off" hidden>
+            <p>Connected as <strong id="atproto-name"></strong>. You can sign in with it.</p>
+            <label for="atproto-off-password">Your current password</label>
+            <input id="atproto-off-password" name="password" type="password" required autocomplete="current-password" aria-describedby="atproto-off-help atproto-off-error">
+            <p id="atproto-off-help" class="quiet">Disconnecting signs out every other browser.</p>
+            <p id="atproto-off-error" class="error" role="alert"></p>
+            <button type="submit">Disconnect atproto</button>
+          </form>
+          <form id="atproto-form">
+            <p class="quiet">Use your Bluesky or other atproto account. Your account’s server must be able to reach this page from the internet.</p>
+            <label for="atproto-handle">Handle</label>
+            <input id="atproto-handle" name="handle" type="text" required maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name.example.com" aria-describedby="atproto-error">
+            <label for="atproto-password">Your current password</label>
+            <input id="atproto-password" name="password" type="password" required autocomplete="current-password" aria-describedby="atproto-error">
+            <p id="atproto-error" class="error" role="alert"></p>
+            <button class="primary" type="submit">Connect atproto</button>
+          </form>
+        </section>
+      </div>
     </main>
   </div>
 

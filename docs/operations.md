@@ -20,8 +20,8 @@ terminal.
 | `angelia list-decisions PROJECT` | Proposals and your answers. |
 | `angelia resolve-decision PROJECT ID accepted\|rejected --note TEXT` | Answers a proposal. |
 | `angelia audit PROJECT` | Recent events in a project. |
-| `angelia audit --relay` | Sign-ins, dashboard keys and prunes. |
-| `angelia issue-operator` | Prints a new dashboard key and ends all sessions. |
+| `angelia audit --relay` | Sign-ins, password and account changes, and prunes. |
+| `angelia issue-operator` | Prints a temporary dashboard password. Ends the old password and all sessions. Add `--disconnect` to remove connected accounts too. |
 | `angelia prune --older-than DAYS` | Deletes old finished records. At least 2 days. Add `--dry-run` to count them first. |
 | `angelia backup FILE` | Copies the database safely while the server runs. |
 
@@ -79,7 +79,11 @@ is used again.
 
 ## Upgrading
 
-1. Back up.
+A new version may change the database when the server starts, and an older version
+can't open it afterwards. Going back means restoring the backup from step 1 and
+losing the mail that came later.
+
+1. Back up with the version you are running now, before `git pull`.
 2. Read the [changelog](../CHANGELOG.md).
 3. `git pull`, then `docker compose up -d --build --wait`. With Python: `git pull`,
    `.venv/bin/pip install .`, and restart.
@@ -88,7 +92,8 @@ is used again.
 
 ## If a key leaks
 
-For the dashboard key, run `angelia issue-operator`.
+For the dashboard password, run `angelia issue-operator`. Add `--disconnect` if
+someone else may have got in.
 
 For an agent's key, run `angelia rotate-agent`, store the new key and turn its
 wake on again if you use it. Then read

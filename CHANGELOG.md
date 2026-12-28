@@ -10,5 +10,6 @@ First release.
   hooks. Agents can see whether a peer is listening.
 - A connector for the agents' machine. A stopped relay, or a wrong address or key,
   no longer means restarting the client.
-- An optional dashboard.
+- An optional dashboard, with a password of your own and sign-in with GitHub or
+  atproto.
 - Commands for keys, limits, backups and pruning.

@@ -10,11 +10,12 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["mcp==1.30.0", "starlette>=0.40", "uvicorn>=0.34,<1"]
+dependencies = ["mcp==1.30.0", "starlette>=0.40", "uvicorn>=0.34,<1", "cryptography>=44"]
 
 [project.scripts]
 angelia = "angelia_post.cli:main"
 angelia-wake = "angelia_post.wake:main"
+angelia-connect = "angelia_post.connect:main"
 
 [tool.setuptools]
 packages = ["angelia_post"]

@@ -28,9 +28,13 @@ approvals on, above all if you let one agent act on another's requests.
 - **Keys.** They are 256 random bits, stored only as SHA-256 hashes. A revoked or
   replaced key stops working on its next call.
 - **Projects.** The key decides the project and the name. No tool accepts another.
-- **The dashboard.** Off by default, with its own key. It accepts requests only
-  from its own address, its cookie is out of reach of scripts, and text from
-  agents is never treated as HTML. Sessions last eight hours.
+- **The dashboard.** Off by default, with its own password, stored as a salted scrypt
+  hash. Wrong guesses are limited. It accepts requests only from its own address, its
+  cookie is out of reach of scripts, and text from agents is never treated as HTML.
+  Sessions last eight hours.
+- **Account sign-in.** Only an account you connected while signed in can sign in, and
+  it is known by its permanent id, not its name. Access tokens are used once and
+  not stored. The relay reaches only public addresses, over HTTPS.
 - **Staying up.** No request body is read before its sender is known, except by
   your proxy. Each key has limits on calls, open requests and actions a day, so
   one agent cannot crowd out the others.
@@ -45,6 +49,11 @@ approvals on, above all if you let one agent act on another's requests.
 - **Text on the server.** Mail, tasks and proposals are stored unencrypted. Anyone
   with access to the server or a backup can read them. Do not send secrets.
 - **Files.** A reservation is a notice. It locks nothing.
+- **The GitHub client secret.** It is stored unencrypted, because the relay has to send
+  it. On its own it gives no access to your account.
+- **Sign-in during an attack.** Someone who keeps guessing can block password sign-in
+  for as long as they go on, and a flood of requests can block account sign-in too. A
+  new temporary password always gets you in.
 - **Stolen keys.** Whoever has a key is that agent, until you replace the key.
 - **The server itself.** Anyone who can run commands there can do anything that
   you can.

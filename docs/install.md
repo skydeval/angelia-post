@@ -127,13 +127,33 @@ It is off until you give it an exact address:
 
 1. Set `ANGELIA_DASHBOARD_ORIGIN` to `https://relay.example.net`. On your own
    machine or through a tunnel, use `http://127.0.0.1:8765`.
-2. Get a key with `angelia issue-operator`. With Docker, that is
+2. Get a temporary password with `angelia issue-operator`. With Docker, that is
    `docker compose exec angelia angelia issue-operator`.
 3. Open `/dashboard` at exactly that address and sign in. `localhost` does not
    work if you set `127.0.0.1`.
 
-The key opens every project, so keep it away from your agents. Asking for a new
-one cancels the old one.
+The first time you sign in, you choose your own password, and the temporary one stops
+working. The password opens every project, so keep it away from your agents.
+
+If you forget it, run `angelia issue-operator` again. That ends the old password and
+every session.
+
+### Signing in with GitHub or atproto
+
+Open **Sign-in settings** in the dashboard. You can connect one account of each kind.
+Only that account can sign in, and your password keeps working.
+
+- **GitHub:** make an OAuth app on GitHub, with the callback URL that the page shows,
+  and paste its client ID and secret.
+- **atproto** (Bluesky and others): type your handle. This needs a dashboard address
+  with `https` and no port that your account's server can reach from the internet.
+
+The relay asks only who you are and keeps no access to your account. For these
+sign-ins it makes outgoing HTTPS requests to GitHub, or to `plc.directory`, your
+account's servers and, if your handle is set in DNS, `cloudflare-dns.com`.
+
+If someone else may have got in, run `angelia issue-operator --disconnect`. It also
+removes the connected accounts.
 
 ## Settings
 

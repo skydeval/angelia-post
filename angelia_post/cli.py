@@ -7,7 +7,7 @@ import os
 import sqlite3
 import sys
 
-from . import __version__, admin, wake_rules
+from . import __version__, admin, signin, wake_rules
 from .store import Busy, DomainError, StorageError, Store
 
 
@@ -43,7 +43,8 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("project", nargs="?")
     c.add_argument("--relay", action="store_true", help="show events that belong to no project, such as logins")
     c.add_argument("--limit", type=int, default=50)
-    add("issue-operator", "Print a new dashboard key once. Ends dashboard sessions.")
+    c = add("issue-operator", "Print a temporary dashboard password once. Ends the old password and all sessions.")
+    c.add_argument("--disconnect", action="store_true", help="also remove the connected GitHub and atproto accounts")
     c = add("prune", "Delete old finished records. Unread mail and unfinished tasks stay.")
     c.add_argument("--older-than", type=int, required=True, metavar="DAYS")
     c.add_argument("--dry-run", action="store_true", help="only count what would go")
@@ -96,7 +97,11 @@ def run(a) -> None:
             raise DomainError("Name a project, or use --relay.")
         show(admin.audit_list(s, a.project, a.limit))
     elif a.command == "issue-operator":
-        print(admin.issue_operator(s))
+        key, accounts = signin.issue_temporary(s, a.disconnect)
+        print(key)
+        for account in accounts:
+            print(f"Still connected: {account['provider']} account {account['name']}. "
+                  "If that is not yours, run this again with --disconnect.", file=sys.stderr)
     elif a.command == "prune":
         removed = admin.prune(s, a.older_than, a.dry_run)
         print(("Would delete: " if a.dry_run else "Deleted: ") + ", ".join(f"{n} {t}" for t, n in removed.items()) + ".")

@@ -1,62 +1,16 @@
-"""What only the operator can do: dashboard sessions, overview, prune, backup."""
+"""What only the operator can do: overview, prune, backup."""
 from __future__ import annotations
 
 import os
-import secrets
 import sqlite3
 import time
 from pathlib import Path
 
 from . import wake_rules
-from .store import DAY, FINAL, HELPER_SILENT, OPERATOR, RELAY, DomainError, Store, token_hash
+from .store import DAY, FINAL, HELPER_SILENT, OPERATOR, RELAY, DomainError, Store
 
-SESSION_SECONDS = 8 * 3600
 PRUNE_BATCH = 200
 PRUNE_PAUSE = 0.05  # lets waiting writes in between batches
-
-
-def issue_operator(s: Store) -> str:
-    key = "rlo_" + secrets.token_urlsafe(32)
-    with s.connect(True) as c:
-        replaced = c.execute("SELECT 1 FROM operator_key").fetchone()
-        c.execute("INSERT INTO operator_key VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET digest=excluded.digest",
-                  (token_hash(key),))
-        c.execute("DELETE FROM operator_sessions")
-        s.audit(c, RELAY, OPERATOR, "operator_key.rotate" if replaced else "operator_key.issue", "dashboard")
-    return key
-
-
-def login(s: Store, key: str) -> str | None:
-    if not isinstance(key, str) or not key.startswith("rlo_") or len(key) > 128:
-        return None
-    # Read first: a wrong key must not take the write lock.
-    with s.connect() as c:
-        row = c.execute("SELECT digest FROM operator_key").fetchone()
-    if not row or not secrets.compare_digest(row[0], token_hash(key)):
-        return None
-    session = secrets.token_urlsafe(32)
-    with s.connect(True) as c:
-        row = c.execute("SELECT digest FROM operator_key").fetchone()
-        if not secrets.compare_digest(row[0], token_hash(key)):
-            return None
-        c.execute("DELETE FROM operator_sessions WHERE expires<=?", (s.now(),))
-        c.execute("INSERT INTO operator_sessions VALUES(?,?)", (token_hash(session), s.now() + SESSION_SECONDS))
-        s.audit(c, RELAY, OPERATOR, "dashboard.login", "dashboard")
-    return session
-
-
-def valid_session(s: Store, session: str) -> bool:
-    if not session or len(session) > 128:
-        return False
-    with s.connect() as c:
-        return bool(c.execute("SELECT 1 FROM operator_sessions WHERE digest=? AND expires>?",
-                              (token_hash(session), s.now())).fetchone())
-
-
-def logout(s: Store, session: str) -> None:
-    with s.connect(True) as c:
-        c.execute("DELETE FROM operator_sessions WHERE digest=?", (token_hash(session),))
-        s.audit(c, RELAY, OPERATOR, "dashboard.logout", "dashboard")
 
 
 def audit_list(s: Store, project: str | None, limit: int = 50) -> list[dict]:

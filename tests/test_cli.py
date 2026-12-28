@@ -54,7 +54,7 @@ class CommandLine(unittest.TestCase):
         self.run_cli("resolve-decision", "alpha", decision, "rejected", "--note", "No")
         self.assertEqual(json.loads(self.run_cli("list-decisions", "alpha"))[0]["status"], "rejected")
         self.assertEqual(json.loads(self.run_cli("audit", "alpha"))[0]["action"], "decision.rejected")
-        self.assertEqual(json.loads(self.run_cli("audit", "--relay"))[0]["action"], "operator_key.issue")
+        self.assertEqual(json.loads(self.run_cli("audit", "--relay"))[0]["action"], "password.temporary")
         self.run_cli("audit", code=1)
         for command in ("list-agents", "list-decisions", "audit"):
             self.assertEqual(self.run_cli(command, "ALPHA"), self.run_cli(command, "alpha"))

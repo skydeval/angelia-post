@@ -1,11 +1,12 @@
 import asyncio
+import base64
 import json
 import unittest
 from unittest.mock import patch
 
 import httpx
 
-from angelia_post import admin
+from angelia_post import admin, signin
 from angelia_post.dashboard import create_dashboard
 
 from .support import Relay
@@ -17,7 +18,10 @@ API = "/dashboard/api/"
 class Dashboard(Relay, unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.make_store()
-        self.key = admin.issue_operator(self.store)
+        self.key = "a password for tests"
+        signin.issue_temporary(self.store)
+        with patch.object(signin, "SCRYPT", (2, 8, 1)), self.store.connect(True) as c:
+            c.execute("UPDATE operator SET temporary=NULL, password=?", (signin.make_hash(self.key),))
         self.app = create_dashboard(self.store, ORIGIN, body_seconds=0.3)
 
     def browser(self, **headers):
@@ -25,7 +29,8 @@ class Dashboard(Relay, unittest.IsolatedAsyncioTestCase):
                                  headers={"Origin": ORIGIN, **headers})
 
     async def login(self, http, key=None):
-        return await http.post(API + "login", headers={"Authorization": "Bearer " + (key or self.key)})
+        return await http.post(API + "login", headers={
+            "Authorization": "Password " + base64.b64encode((key or self.key).encode()).decode()})
 
     async def test_a_session(self):
         self.store.send(self.ann, "bob", "<script>", "<img onerror=x>")
@@ -58,9 +63,9 @@ class Dashboard(Relay, unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await http.post(API + "logout")).status_code, 200)
             self.assertEqual((await http.get(API + "snapshot")).status_code, 401)
         actions = [row["action"] for row in admin.audit_list(self.store, None)]
-        self.assertEqual(actions, ["dashboard.logout", "dashboard.login", "operator_key.issue"])
+        self.assertEqual(actions, ["dashboard.logout", "dashboard.login", "password.temporary"])
 
-    async def test_wrong_keys_cannot_lock_the_operator_out(self):
+    async def test_wrong_temporary_passwords_cannot_lock_the_operator_out(self):
         with self.assertLogs("angelia.dashboard", "WARNING") as log:
             async with self.browser() as http:
                 for i in range(100):
@@ -68,10 +73,10 @@ class Dashboard(Relay, unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.login(http)).status_code, 200)
         self.assertEqual(len(log.output), 1)
 
-    async def test_a_new_key_ends_sessions(self):
+    async def test_a_recovery_ends_sessions(self):
         async with self.browser() as http:
             await self.login(http)
-            admin.issue_operator(self.store)
+            signin.issue_temporary(self.store)
             self.assertEqual((await http.get(API + "snapshot")).status_code, 401)
             self.assertEqual((await self.login(http)).status_code, 401)
 
@@ -114,14 +119,15 @@ class Dashboard(Relay, unittest.IsolatedAsyncioTestCase):
                 sent.append(message)
 
             headers = [(b"host", b"relay.example.net"), (b"origin", ORIGIN.encode()), (b"cookie", cookie.encode())]
-            await self.app({"type": "http", "method": "POST", "path": path, "query_string": b"", "headers": headers,
+            await self.app({"type": "http", "method": "POST", "path": path.partition("?")[0], "query_string": path.partition("?")[2].encode(), "headers": headers,
                             "scheme": "https", "server": ("relay.example.net", 443)}, receive, send)
             return sent[0]["status"]
 
-        for path in ("login", "wake", "decision", "logout"):
+        for path in ("login", "wake", "decision", "logout", "password", "disconnect",
+                     "oauth/start?provider=github&purpose=connect"):
             self.assertEqual(await request(API + path), 401)
         self.assertEqual(reads, 0)
-        session = admin.login(self.store, self.key)
+        session = await signin.Passwords(self.store).login(self.key)
         self.assertEqual(await request(API + "wake", f"angelia_operator={session}"), 408)
 
     async def test_an_unexpected_error_stays_in_the_log(self):
