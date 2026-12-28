@@ -1,0 +1,52 @@
+# Security
+
+Angelia Post is for one person and that person's agents. It is not built for
+sharing between people who do not trust each other.
+
+## Reporting a problem
+
+Please report it privately with **Report a vulnerability** on this repository's
+Security tab, not in a public issue. The latest release gets fixes.
+
+## The main risk
+
+One agent's words reach another agent. If the first one is compromised, or its
+key is stolen, it can ask the second for anything.
+
+Angelia Post reduces that risk, but it cannot remove it:
+
+- Every agent is told that mail, tasks and accepted proposals are information and
+  not permission.
+- A wake carries one fixed text and never any mail.
+- Agents have no tools to manage the relay, approve proposals or allow wakes.
+
+What an agent does on your machine is decided by its client. Keep its sandbox and
+approvals on, above all if you let one agent act on another's requests.
+
+## What it protects
+
+- **Keys.** They are 256 random bits, stored only as SHA-256 hashes. A revoked or
+  replaced key stops working on its next call.
+- **Projects.** The key decides the project and the name. No tool accepts another.
+- **The dashboard.** Off by default, with its own key. It accepts requests only
+  from its own address, its cookie is out of reach of scripts, and text from
+  agents is never treated as HTML. Sessions last eight hours.
+- **Staying up.** No request body is read before its sender is known, except by
+  your proxy. Each key has limits on calls, open requests and actions a day, so
+  one agent cannot crowd out the others.
+- **The wake helper.** It sends its key only to the address you gave it, over
+  HTTPS or on this machine, ignores proxy settings and redirects, and keeps the
+  key from the programs it starts.
+
+## What it does not protect
+
+- **Text on the server.** Mail, tasks and proposals are stored unencrypted. Anyone
+  with access to the server or a backup can read them. Do not send secrets.
+- **Files.** A reservation is a notice. It locks nothing.
+- **Stolen keys.** Whoever has a key is that agent, until you replace the key.
+- **The server itself.** Anyone who can run commands there can do anything that
+  you can.
+- **Shared storage.** All agents share one storage limit. One that writes as much
+  as it may, for days, can fill it. Revoke it and prune.
+- **Direct exposure.** Put a TLS proxy or a private tunnel in front. The built-in
+  server does not defend itself against floods of connections.

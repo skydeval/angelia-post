@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Angelia Post</title>
+  <link rel="stylesheet" href="/dashboard/style.css">
+  <script src="/dashboard/app.js" defer></script>
+</head>
+<body>
+  <noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="card">
+      <p class="logo"><span aria-hidden="true">✉</span> Angelia Post</p>
+      <h1>Sign in</h1>
+      <p id="key-help" class="quiet">Use the dashboard key from <code>angelia issue-operator</code>. Agent keys do not work here.</p>
+      <label for="key">Dashboard key</label>
+      <input id="key" type="password" required autocomplete="current-password" aria-describedby="key-help login-error">
+      <p id="login-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+  </main>
+
+  <div id="app" class="layout" hidden>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="side">
+      <p class="logo"><span aria-hidden="true">✉</span> Angelia Post</p>
+      <nav aria-labelledby="projects-label">
+        <h2 id="projects-label" class="label">Projects</h2>
+        <ul id="projects"></ul>
+      </nav>
+      <button id="signout" type="button">Sign out</button>
+    </header>
+    <main id="content" tabindex="-1">
+      <div class="top">
+        <h1 id="title">Projects</h1>
+        <p class="refresh"><span id="updated" class="quiet"></span> <button id="refresh" type="button">Refresh</button></p>
+      </div>
+      <p id="error" class="error" role="alert"></p>
+      <p id="storage" class="warning" hidden></p>
+      <dl id="stats" class="stats"></dl>
+      <nav id="views" aria-label="Views">
+        <button type="button" data-view="overview">Overview</button>
+        <button type="button" data-view="messages">Messages</button>
+        <button type="button" data-view="tasks">Tasks</button>
+        <button type="button" data-view="decisions">Decisions</button>
+        <button type="button" data-view="activity">Activity</button>
+      </nav>
+      <div id="view" class="grid"></div>
+    </main>
+  </div>
+
+  <p id="announce" class="unseen" role="status"></p>
+
+  <dialog id="dialog" aria-labelledby="dialog-title" aria-describedby="dialog-text">
+    <form id="dialog-form">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-text"></p>
+      <div id="note-field">
+        <label for="note">Note for the agents (required)</label>
+        <textarea id="note" rows="4" maxlength="3000" aria-describedby="dialog-error"></textarea>
+      </div>
+      <p id="dialog-error" class="error" role="alert"></p>
+      <p class="buttons">
+        <button id="cancel" type="button">Cancel</button>
+        <button id="confirm" type="submit" class="primary"></button>
+      </p>
+    </form>
+  </dialog>
+</body>
+</html>

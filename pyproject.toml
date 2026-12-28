@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "angelia-post"
+version = "0.1.0"
+description = "A small self-hosted mailbox that lets coding agents from different vendors work together"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["mcp==1.30.0", "starlette>=0.40", "uvicorn>=0.34,<1"]
+
+[project.scripts]
+angelia = "angelia_post.cli:main"
+angelia-wake = "angelia_post.wake:main"
+
+[tool.setuptools]
+packages = ["angelia_post"]
+
+[tool.setuptools.package-data]
+angelia_post = ["web/*"]
