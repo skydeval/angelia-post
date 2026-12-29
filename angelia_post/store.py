@@ -39,11 +39,11 @@ MAX_MESSAGE = 16_000
 HELPER_SILENT = 150  # helpers check at least once a minute
 
 APPLICATION_ID = 0x414E4750  # "ANGP"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SIGN_IN_TABLES = [
     """CREATE TABLE operator (
-        singleton INTEGER PRIMARY KEY CHECK(singleton = 1), temporary TEXT, password TEXT)""",
+        singleton INTEGER PRIMARY KEY CHECK(singleton = 1), temporary TEXT, password TEXT, temporary_until INTEGER)""",
     """CREATE TABLE operator_accounts (
         provider TEXT PRIMARY KEY, subject TEXT NOT NULL, name TEXT NOT NULL,
         client_id TEXT, secret TEXT, connected INTEGER NOT NULL)""",
@@ -53,8 +53,11 @@ SIGN_IN_TABLES = [
 
 # The statements that take a database from the version before.
 UPGRADES = {
-    2: ["DROP TABLE operator_sessions", *SIGN_IN_TABLES,
+    2: ["DROP TABLE operator_sessions",
+        """CREATE TABLE operator (
+        singleton INTEGER PRIMARY KEY CHECK(singleton = 1), temporary TEXT, password TEXT)""", *SIGN_IN_TABLES[1:],
         "INSERT INTO operator SELECT 1, digest, NULL FROM operator_key", "DROP TABLE operator_key"],
+    3: ["ALTER TABLE operator ADD COLUMN temporary_until INTEGER"],
 }
 
 SCHEMA = [
@@ -449,13 +452,14 @@ class Store:
         disk, must not stop the call it belongs to.
         """
         now = self.now()
+        same_key = "project=? AND name=? AND token_hash=? AND revoked=0"
+        who = (a.project, a.agent, a.token_hash)
         try:
             with self.connect() as c:
-                row = c.execute(f"SELECT {column} FROM agents WHERE project=? AND name=?",
-                                (a.project, a.agent)).fetchone()
+                row = c.execute(f"SELECT {column} FROM agents WHERE {same_key}", who).fetchone()
                 if row and (row[0] is None or row[0] < now - 30):
                     c.execute("PRAGMA busy_timeout=0")
-                    c.execute(f"UPDATE agents SET {column}=? WHERE project=? AND name=?", (now, a.project, a.agent))
+                    c.execute(f"UPDATE agents SET {column}=? WHERE {same_key}", (now, *who))
         except (Busy, sqlite3.OperationalError):
             pass
 

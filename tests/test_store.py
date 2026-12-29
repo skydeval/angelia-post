@@ -26,6 +26,15 @@ class Case(Relay, unittest.TestCase):
 
 
 class Keys(Case):
+    def test_a_replaced_key_leaves_no_trace_of_activity(self):
+        self.store.issue("alpha", "ann", rotate=True)
+        self.store.revoke("alpha", "bob")
+        for who in (self.ann, self.bob):
+            for column in ("last_seen", "helper_seen"):
+                self.store.touch(who, column)
+        self.assertEqual(self.sql("SELECT last_seen, helper_seen FROM agents WHERE project='alpha' "
+                                  "AND name IN ('ann', 'bob')"), [(None, None)] * 2)
+
     def test_rotation_and_revocation_end_the_old_key(self):
         old = self.keys["alpha", "ann"]
         new = self.store.issue("alpha", "ann", rotate=True)

@@ -132,11 +132,16 @@ It is off until you give it an exact address:
 3. Open `/dashboard` at exactly that address and sign in. `localhost` does not
    work if you set `127.0.0.1`.
 
-The first time you sign in, you choose your own password, and the temporary one stops
-working. The password opens every project, so keep it away from your agents.
+The temporary password works for an hour. The first time you sign in, you choose your
+own password, and the temporary one stops working. The password opens every project, so
+keep it away from your agents.
 
 If you forget it, run `angelia issue-operator` again. That ends the old password and
 every session.
+
+Browsers share cookies between all ports of one host name. If you open the dashboard at
+`http://127.0.0.1:8765`, do not use the same browser profile for local web apps you
+do not trust.
 
 ### Signing in with GitHub or atproto
 

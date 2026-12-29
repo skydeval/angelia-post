@@ -165,6 +165,21 @@ class PasswordTests(Case):
         self.assertEqual((await self.login(other, FIRST)).status_code, 200)
         self.assertEqual(await self.status(other), 200)
 
+    async def test_the_temporary_password_expires(self):
+        http, late = self.browser(), self.browser()
+        self.clock.forward(3599)
+        self.assertEqual((await self.login(http, self.temporary)).status_code, 200)
+        self.clock.forward(1)
+        answer = await self.login(late, self.temporary)
+        self.assertEqual(answer.status_code, 401)
+        self.assertIn("expired", answer.json()["error"])
+        self.assertEqual((await http.post(API + "password", json={"new": FIRST})).status_code, 200)
+
+        self.temporary, _ = signin.issue_temporary(self.store)
+        await self.login(late, self.temporary)
+        self.clock.forward(3600)  # and so does a setup that was never finished
+        self.assertEqual((await late.post(API + "password", json={"new": SECOND})).status_code, 401)
+
     async def test_change(self):
         http, other = await self.ready(), self.browser()
         await self.login(other, FIRST)
@@ -470,14 +485,16 @@ class Upgrade(Relay, unittest.TestCase):
         c.close()
         return Store(path, clock=self.clock)
 
-    def test_an_old_key_becomes_the_temporary_password(self):
+    def test_an_old_database(self):
         old = self.old_database()
         with self.assertRaisesRegex(StorageError, "Start the server once"):
             old.require()
         old.init()
         old.init()
         old.require()
-        session = signin.login_temporary(old, "rlo_old")
+        with self.assertRaisesRegex(signin.Denied, "expired"):  # nobody knows how old it is
+            signin.login_temporary(old, "rlo_old")
+        session = signin.login_temporary(old, signin.issue_temporary(old)[0])
         self.assertEqual(signin.session_kind(old, session), "limited")
         self.assertEqual([p["id"] for p in admin.snapshot(old, None)["projects"]], ["kept"])
         layouts = []

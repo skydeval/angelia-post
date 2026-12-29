@@ -10,6 +10,7 @@ import unicodedata
 from .store import OPERATOR, RELAY, DomainError, Store, token_hash
 
 SESSION_SECONDS = 8 * 3600
+TEMPORARY_SECONDS = 3600
 SHORTEST, LONGEST = 15, 256
 TEMPORARY = "rlo_"
 SCRYPT = (2**15, 8, 3)  # about 32 MB
@@ -46,8 +47,9 @@ def issue_temporary(s: Store, disconnect: bool = False) -> tuple[str, list[dict]
     """A new temporary password. The old password and all sessions end. Returns the accounts that remain."""
     key = TEMPORARY + secrets.token_urlsafe(32)
     with s.connect(True) as c:
-        c.execute("INSERT INTO operator VALUES(1,?,NULL) ON CONFLICT(singleton) DO UPDATE "
-                  "SET temporary=excluded.temporary, password=NULL", (token_hash(key),))
+        c.execute("INSERT INTO operator VALUES(1,?,NULL,?) ON CONFLICT(singleton) DO UPDATE "
+                  "SET temporary=excluded.temporary, password=NULL, temporary_until=excluded.temporary_until",
+                  (token_hash(key), s.now() + TEMPORARY_SECONDS))
         c.execute("DELETE FROM operator_sessions")
         if disconnect:
             c.execute("DELETE FROM operator_accounts")
@@ -56,7 +58,8 @@ def issue_temporary(s: Store, disconnect: bool = False) -> tuple[str, list[dict]
 
 
 def _operator(c):
-    return c.execute("SELECT temporary, password FROM operator").fetchone() or {"temporary": None, "password": None}
+    return c.execute("SELECT temporary, password, temporary_until FROM operator").fetchone() or {
+        "temporary": None, "password": None, "temporary_until": None}
 
 
 def _session(c, s: Store, digest: str) -> str | None:
@@ -84,7 +87,7 @@ def _open(c, s: Store, how: str, limited: bool = False) -> str:
     session = secrets.token_urlsafe(32)
     c.execute("DELETE FROM operator_sessions WHERE expires<=?", (s.now(),))
     c.execute("INSERT INTO operator_sessions VALUES(?,?,?)",
-              (token_hash(session), s.now() + SESSION_SECONDS, int(limited)))
+              (token_hash(session), s.now() + (TEMPORARY_SECONDS if limited else SESSION_SECONDS), int(limited)))
     s.audit(c, RELAY, OPERATOR, "dashboard.login", how)
     return session
 
@@ -98,7 +101,15 @@ def logout(s: Store, session: str) -> None:
 def login_temporary(s: Store, key: str) -> str | None:
     """A limited session. The key is random, so guessing needs no limit."""
     digest = token_hash(key)
-    good = lambda c: secrets.compare_digest(_operator(c)["temporary"] or "", digest)
+
+    def good(c) -> bool:
+        row = _operator(c)
+        if not secrets.compare_digest(row["temporary"] or "", digest):
+            return False
+        if (row["temporary_until"] or 0) <= s.now():
+            raise Denied(401, "This temporary password has expired. Run angelia issue-operator again.")
+        return True
+
     # Read first: a wrong key must not take the write lock.
     with s.connect() as c:
         if not good(c):
@@ -233,7 +244,7 @@ class Passwords:
         with s.connect(True) as c:
             if kind is None or _session(c, s, digest) != kind or _operator(c)["password"] != old:
                 raise Denied(401, "Sign in first")
-            c.execute("UPDATE operator SET temporary=NULL, password=?", (hashed,))
+            c.execute("UPDATE operator SET temporary=NULL, temporary_until=NULL, password=?", (hashed,))
             c.execute("DELETE FROM operator_sessions")
             s.audit(c, RELAY, OPERATOR, "password.change" if old else "password.set", "dashboard")
             return _open(c, s, "new password")

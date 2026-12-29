@@ -21,7 +21,7 @@ terminal.
 | `angelia resolve-decision PROJECT ID accepted\|rejected --note TEXT` | Answers a proposal. |
 | `angelia audit PROJECT` | Recent events in a project. |
 | `angelia audit --relay` | Sign-ins, password and account changes, and prunes. |
-| `angelia issue-operator` | Prints a temporary dashboard password. Ends the old password and all sessions. Add `--disconnect` to remove connected accounts too. |
+| `angelia issue-operator` | Prints a temporary dashboard password, good for an hour. Ends the old password and all sessions. Add `--disconnect` to remove connected accounts too. |
 | `angelia prune --older-than DAYS` | Deletes old finished records. At least 2 days. Add `--dry-run` to count them first. |
 | `angelia backup FILE` | Copies the database safely while the server runs. |
 

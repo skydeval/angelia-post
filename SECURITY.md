@@ -33,8 +33,10 @@ approvals on, above all if you let one agent act on another's requests.
   cookie is out of reach of scripts, and text from agents is never treated as HTML.
   Sessions last eight hours.
 - **Account sign-in.** Only an account you connected while signed in can sign in, and
-  it is known by its permanent id, not its name. Access tokens are used once and
-  not stored. The relay reaches only public addresses, over HTTPS.
+  it is known by its id, not its name. An atproto id that starts with `did:web` is
+  only as safe as its domain: disconnect it before you give the domain up. Access
+  tokens are used once and not stored. The relay reaches only public addresses, over
+  HTTPS.
 - **Staying up.** No request body is read before its sender is known, except by
   your proxy. Each key has limits on calls, open requests and actions a day, so
   one agent cannot crowd out the others.
