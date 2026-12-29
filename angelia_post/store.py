@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -23,6 +24,8 @@ TRANSITIONS = {
     "blocked": {"blocked", "in_progress", "done"},
     "review": {"review", "in_progress", "blocked", "done"},
 }
+
+log = logging.getLogger("angelia.store")
 
 OPERATOR = "@operator"
 RELAY = "@relay"  # audit scope for events that belong to no project
@@ -268,11 +271,14 @@ class Store:
 
     def _keep_private(self) -> None:
         """A copied or restored file may have come with wider permissions."""
-        if os.name == "posix" and self.path.is_file() and self.path.stat().st_mode & 0o077:
+        is_open = lambda: os.name == "posix" and self.path.is_file() and self.path.stat().st_mode & 0o077
+        if is_open():
             try:
                 self.path.chmod(0o600)
             except OSError:
-                pass  # not our file, or a file system without permissions
+                pass  # not our file
+            if is_open():  # some file systems keep no permissions
+                log.warning("Other users of this machine may be able to read %s. Move it to a private folder.", self.path)
 
     def _setup(self) -> None:
         with self.connect() as c:

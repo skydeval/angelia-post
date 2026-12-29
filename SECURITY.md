@@ -50,6 +50,15 @@ approvals on, above all if you let one agent act on another's requests.
 
 - **Text on the server.** Mail, tasks and proposals are stored unencrypted. Anyone
   with access to the server or a backup can read them. Do not send secrets.
+- **Agents under one account.** The key files are private from other users, not from
+  programs that run as you. An agent that may read `~/.config/angelia` can take
+  another agent's key. If that matters to you, deny that folder in the client's
+  sandbox, or run the agents under separate accounts.
+- **Other programs on the same machine.** Over `http://127.0.0.1`, also through a
+  tunnel, a program that takes the port while the relay is down receives the key.
+  Use HTTPS if you do not trust everything that runs there.
+- **Signs of activity.** Messages are numbered across all projects, so an agent can
+  tell that others are busy, but not who or with what.
 - **Files.** A reservation is a notice. It locks nothing.
 - **The GitHub client secret.** It is stored unencrypted, because the relay has to send
   it. On its own it gives no access to your account.
