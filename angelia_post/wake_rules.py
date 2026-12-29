@@ -23,11 +23,12 @@ PER_HOUR = 12
 PER_DAY = 96
 
 
-def set_wake(s: Store, project: str, agent: str, enabled: bool) -> None:
+def set_wake(s: Store, project: str, agent: str, enabled: bool, allowed=lambda c: None) -> None:
     if type(enabled) is not bool:
         raise DomainError("enabled must be true or false.")
     project, agent = slug(project), slug(agent)
     with s.connect(True) as c:
+        allowed(c)
         s.require_agent(c, project, agent)
         c.execute("INSERT INTO wake_settings VALUES(?,?,?) "
                   "ON CONFLICT(project, agent) DO UPDATE SET enabled=excluded.enabled", (project, agent, int(enabled)))

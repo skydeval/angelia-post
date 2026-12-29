@@ -165,10 +165,11 @@ url = "https://relay.example.net/mcp"
 bearer_token_env_var = "ANGELIA_CODEX_KEY"
 ```
 
-Set the variables where the client starts, for example in `~/.bashrc`:
+Give the variable only to the client that needs it. Do not export it in
+`~/.bashrc`, or every program you start gets the key:
 
 ```sh
-export ANGELIA_CLAUDE_KEY="$(cat ~/.config/angelia/claude.key)"
+ANGELIA_CLAUDE_KEY="$(cat ~/.config/angelia/claude.key)" claude
 ```
 
 ## Problems

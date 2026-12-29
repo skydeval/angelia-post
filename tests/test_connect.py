@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -46,6 +47,7 @@ class Front(BaseHTTPRequestHandler):
         mode = "pass" if tool == "whoami" and self.server.mode != "hang all" else self.server.mode
         self.server.seen.append(tool)
         if mode.startswith("hang"):
+            self.server.held.append(self.connection)
             self.server.release.wait(20)
             self.close_connection = True
             return
@@ -196,7 +198,7 @@ class Case(Relay, unittest.TestCase):
         front = ThreadingHTTPServer(("127.0.0.1", 0), Front)
         front.daemon_threads = True
         front.handle_error = lambda *args: None  # the connector hangs up when time is over
-        front.mode, front.seen, front.behind = mode, [], self.port
+        front.mode, front.seen, front.held, front.behind = mode, [], [], self.port
         front.release = threading.Event()
         threading.Thread(target=front.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
 
@@ -294,10 +296,46 @@ class Recovery(Case):
         self.assertEqual(client.call("whoami")["agent"], "ann")
 
 
+    def test_files_of_another_user_are_refused(self):
+        with patch.object(connect.os, "geteuid", return_value=os.geteuid() + 1), \
+                self.assertRaisesRegex(connect.Problem, "another user"):
+            connect.read_private(str(self.config), 0o022)
+        self.assertIn("url", connect.read_private(str(self.config), 0o022))
+
+
 class Faults(Case):
     def setUp(self):
         super().setUp()
         self.start()
+
+    def test_ended_calls_let_go_of_the_network(self):
+        front = self.front("hang all")
+        client = self.client(DEADLINE=1)
+        first = client.start("inbox")
+        while len(front.held) < 1:
+            time.sleep(0.02)
+        client.write(json.dumps({"method": "notifications/cancelled", "params": {"requestId": first}}).encode())
+        front.held[0].settimeout(0.8)  # sooner than the deadline
+        self.assertEqual(front.held[0].recv(1), b"")
+        self.assertIn("took too long", client.error("inbox"))
+        front.held[1].settimeout(3)
+        self.assertEqual(front.held[1].recv(1), b"")
+
+    def test_workers_that_cannot_let_go_are_limited(self):
+        front = self.front("hang all")
+        client = self.client("c.hang_up = lambda sock: None; ", MAX_WORKERS=2)
+        for number in (1, 2):
+            key = client.start("inbox")
+            while len(front.held) < number:
+                time.sleep(0.02)
+            client.write(json.dumps({"method": "notifications/cancelled", "params": {"requestId": key}}).encode())
+        self.assertIn("Too many calls", client.error("inbox"))
+        front.mode = "pass"
+        front.release.set()
+        end = time.monotonic() + 5
+        while client.result(client.start("inbox")).get("isError"):
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.05)
 
     def test_a_proxy_without_a_relay(self):
         front = self.front("502")
@@ -374,10 +412,11 @@ class Faults(Case):
     def test_a_late_answer_is_dropped(self):
         self.front("trickle")
         client = self.client(DEADLINE=1)
-        key = client.start("send_message", **self.MAIL)
-        self.assertIn("may have arrived", client.result(key)["content"][0]["text"])
+        keys = [client.start("send_message", **self.MAIL), client.start("reserve_paths", paths=["a"])]
+        for key in keys:
+            self.assertIn("may have arrived", client.result(key)["content"][0]["text"])
         time.sleep(2)
-        self.assertEqual(len(client.answers[key]), 1)
+        self.assertEqual([len(client.answers[key]) for key in keys], [1, 1])
 
     def test_a_slow_name_lookup_cannot_hold_or_send_a_call(self):
         front = self.front("pass")

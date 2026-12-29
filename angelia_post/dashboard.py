@@ -324,9 +324,11 @@ def create_dashboard(store: Store, origin: str, *, body_seconds: float = BODY_SE
         if path.endswith("/disconnect"):
             await passwords.disconnect(session, data.get("password"), data.get("provider"))
         elif path.endswith("/decision"):
-            store.resolve(data.get("project"), data.get("id"), data.get("status"), data.get("note"))
+            store.resolve(data.get("project"), data.get("id"), data.get("status"), data.get("note"),
+                          signin.still_signed_in(store, session))
         else:
-            wake_rules.set_wake(store, data.get("project"), data.get("agent"), data.get("enabled"))
+            wake_rules.set_wake(store, data.get("project"), data.get("agent"), data.get("enabled"),
+                                signin.still_signed_in(store, session))
         return reply({"ok": True})
 
     async def dashboard(scope, receive, send):

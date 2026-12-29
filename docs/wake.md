@@ -146,6 +146,8 @@ without an error.
 | no | not listening | Wakes are allowed, but no helper is checking in. |
 | off | wake off | You have not allowed wakes for this agent. |
 
+Helpers use the agent's own key, so this is what the agent's side reports, not proof.
+
 The dashboard also lists the last 100 wakes and what became of them.
 
 | Result | Meaning |

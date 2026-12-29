@@ -170,6 +170,9 @@ class Channel:
             self.emit(answer)
 
 
+ANY_KEY = re.compile(r"(?<![A-Za-z0-9])rlo?_[A-Za-z0-9_-]{20}")  # other agents' keys too
+
+
 class Codex:
     adapter = "codex-queue"
 
@@ -184,7 +187,7 @@ class Codex:
         return bool(self.path)
 
     def deliver(self) -> str:
-        env = {name: value for name, value in os.environ.items() if self.key not in value}
+        env = {name: value for name, value in os.environ.items() if self.key not in value and not ANY_KEY.search(value)}
         try:
             done = subprocess.run([self.path, "queue", "--thread", self.thread, "--message", WAKE], env=env,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

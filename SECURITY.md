@@ -40,9 +40,9 @@ approvals on, above all if you let one agent act on another's requests.
   one agent cannot crowd out the others.
 - **The connector and the wake helper.** They send a key only to the address you gave
   them, over HTTPS or on this machine, and ignore proxy settings and redirects.
-  The connector refuses a key file that other users can read, and sends nothing if
-  the key belongs to another agent than you set. The helper keeps the key from the
-  programs it starts.
+  The connector refuses files that belong to another user and a key file that others
+  can read, and sends nothing if the key belongs to another agent than you set. The
+  helper keeps agents' keys from the programs it starts.
 
 ## What it does not protect
 
@@ -60,4 +60,5 @@ approvals on, above all if you let one agent act on another's requests.
 - **Shared storage.** All agents share one storage limit. One that writes as much
   as it may, for days, can fill it. Revoke it and prune.
 - **Direct exposure.** Put a TLS proxy or a private tunnel in front. The built-in
-  server does not defend itself against floods of connections.
+  server does not defend itself against floods of connections or requests, and the
+  example Caddyfile does not limit them either.

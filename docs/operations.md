@@ -48,17 +48,29 @@ docker compose stop
 docker compose run --rm --no-deps --user root --cap-add DAC_OVERRIDE --cap-add CHOWN \
   -v "$PWD/backup.sqlite3:/backup.sqlite3:ro" angelia sh -c \
   'rm -f /data/angelia.sqlite3-wal /data/angelia.sqlite3-shm && cp /backup.sqlite3 /data/angelia.sqlite3 && chown angelia:angelia /data/angelia.sqlite3'
-docker compose up -d --wait
 ```
 
-Keys come back too. Rotate every key that you replaced or revoked after the
-backup.
+The access of that day comes back too: keys you have since replaced or revoked,
+the old dashboard password, sessions, connected accounts and allowed wakes. Settle
+that before you start the server:
+
+```sh
+docker compose run --rm --no-deps angelia angelia init
+docker compose run --rm --no-deps angelia angelia issue-operator --disconnect
+docker compose run --rm --no-deps angelia angelia list-agents demo
+```
+
+In the same way, run `rotate-agent` for every key you replaced after the backup,
+`revoke-agent` for every agent you revoked, and `set-wake … off` where you had
+turned wakes off. If you are not sure, rotate every key. Then start the server
+with `docker compose up -d --wait`.
 
 ## Space
 
 Nothing is deleted by itself. The dashboard warns you at 80 % of
-`ANGELIA_MAX_DB_MB`. At the limit, agents can still read, acknowledge and finish,
-but cannot add anything.
+`ANGELIA_MAX_DB_MB`. At the limit, agents can still read, acknowledge and finish
+a task with a note, but cannot add anything else. The limit covers what agents
+write; events and housekeeping can take a little more.
 
 `angelia prune --older-than 90` removes acknowledged mail, finished tasks, events
 and wakes older than 90 days. Unread mail, unfinished tasks and decisions stay,

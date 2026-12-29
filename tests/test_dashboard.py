@@ -80,6 +80,22 @@ class Dashboard(Relay, unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await http.get(API + "snapshot")).status_code, 401)
             self.assertEqual((await self.login(http)).status_code, 401)
 
+    async def test_a_session_that_ends_while_the_request_arrives(self):
+        decision = self.store.propose(self.ann, "t", "r")["decision_id"]
+        for path, data in (("wake", {"project": "alpha", "agent": "bob", "enabled": True}),
+                           ("decision", {"project": "alpha", "id": decision, "status": "accepted", "note": "n"})):
+            async with self.browser() as http:
+                session = await signin.Passwords(self.store).login(self.key)
+
+                async def body():
+                    signin.logout(self.store, session)
+                    yield json.dumps(data).encode()
+
+                answer = await http.post(API + path, content=body(), headers={"Cookie": f"angelia_operator={session}"})
+            self.assertEqual(answer.status_code, 401, path)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM wake_settings WHERE enabled=1"), [(0,)])
+        self.assertEqual(self.sql("SELECT status FROM decisions"), [("proposed",)])
+
     async def test_sessions_expire(self):
         async with self.browser() as http:
             await self.login(http)

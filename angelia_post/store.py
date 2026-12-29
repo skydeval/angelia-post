@@ -826,12 +826,13 @@ class Store:
         page, more = fit(rows, limit)
         return {"decisions": page, "has_more": more, "next_after_id": page[-1]["id"] if page else after_id}
 
-    def resolve(self, project, decision_id, status, note) -> None:
+    def resolve(self, project, decision_id, status, note, allowed=lambda c: None) -> None:
         project = slug(project)
         if status not in ("accepted", "rejected"):
             raise DomainError("Choose accepted or rejected.")
         bounded(note, "Operator note", 3000)
         with self.connect(True) as c:
+            allowed(c)
             if not c.execute("UPDATE decisions SET status=?, operator_note=?, resolved=? "
                              "WHERE project=? AND id=? AND status='proposed'",
                              (status, note, self.now(), project, decision_id)).rowcount:

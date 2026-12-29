@@ -72,6 +72,14 @@ def session_kind(s: Store, session: str) -> str | None:
         return _session(c, s, token_hash(session))
 
 
+def still_signed_in(s: Store, session: str):
+    """A check to run inside the write itself: the session may have ended while the request was read."""
+    def check(c) -> None:
+        if _session(c, s, token_hash(session)) != "full":
+            raise Denied(401, "Sign in first")
+    return check
+
+
 def _open(c, s: Store, how: str, limited: bool = False) -> str:
     session = secrets.token_urlsafe(32)
     c.execute("DELETE FROM operator_sessions WHERE expires<=?", (s.now(),))

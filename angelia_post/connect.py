@@ -32,6 +32,7 @@ CONNECT_WITHIN = 5
 RETRY_FOR = 15       # counted from the first failure
 PAUSES = (0.5, 1, 2)
 MAX_CALLS = 8
+MAX_WORKERS = 16     # with calls that have ended but are still letting go of the network
 MAX_REQUEST = 131072
 MAX_ANSWER = 1_000_000
 CREATES = ("send_message", "create_task", "propose_decision")  # safe to repeat with a client_key
@@ -108,8 +109,12 @@ class Settings:
 def read_private(path: str, forbidden: int) -> str:
     try:
         with open(path, encoding="utf-8") as file:
-            if os.name == "posix" and stat.S_IMODE(os.fstat(file.fileno()).st_mode) & forbidden:
-                raise Problem(f"Other users can open {path}. Run: chmod 600 {path}")
+            if os.name == "posix":
+                info = os.fstat(file.fileno())
+                if info.st_uid not in (0, os.geteuid()):
+                    raise Problem(f"{path} belongs to another user of this machine.")
+                if stat.S_IMODE(info.st_mode) & forbidden:
+                    raise Problem(f"Other users can open {path}. Run: chmod 600 {path}")
             return file.read(10_000)
     except (OSError, ValueError) as exc:
         raise Problem(f"Cannot read {path}: {type(exc).__name__}.") from None
@@ -151,8 +156,8 @@ def good_url(text: str) -> bool:
 
 # --- one request to the relay -----------------------------------------------
 
-def post(to: Settings, tool: str, arguments: dict, before_sending=lambda: None) -> dict:
-    """Call one tool once. before_sending runs after connecting and may stop it."""
+def post(to: Settings, tool: str, arguments: dict, connected) -> dict:
+    """Call one tool once. connected gets the socket before anything is sent and may stop the call."""
     try:
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                            "params": {"name": tool, "arguments": arguments}},
@@ -177,7 +182,7 @@ def post(to: Settings, tool: str, arguments: dict, before_sending=lambda: None) 
             raise Failed(f"The certificate of {to.host} was not accepted.") from None
         except OSError:
             raise Failed(f"The relay at {to.host} cannot be reached.") from None
-        before_sending()
+        connected(link.sock)
         link.sock.settimeout(DEADLINE)
         try:
             link.request("POST", url.path, body, {
@@ -205,6 +210,13 @@ def post(to: Settings, tool: str, arguments: dict, before_sending=lambda: None) 
     if status >= 500:
         raise Failed(f"The relay at {to.host} is not ready (it answered {status}).")
     raise Problem(f"The relay at {to.host} answered {status}. Check the url in {to.config}.")
+
+
+def hang_up(sock: socket.socket) -> None:
+    try:
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)  # below TLS, which another thread is using
+    except OSError:
+        pass  # it was closed already
 
 
 def read_answer(text: bytes, to: Settings) -> dict:
@@ -237,20 +249,24 @@ class Call:
             self.arguments["client_key"] = uuid.uuid4().hex
         self.lock = threading.Lock()
         self.sent = False
+        self.link: socket.socket | None = None
         self.ended = threading.Event()
 
-    def sending(self) -> None:
+    def connected(self, sock: socket.socket, sending: bool = True) -> None:
         with self.lock:
             if self.ended.is_set():
                 raise Ended()
-            self.sent = True
+            self.sent = self.sent or sending
+            self.link = sock
 
     def end(self) -> bool:
-        """True for the first caller only."""
+        """True for the first caller only. Frees a worker that is still waiting for the relay."""
         with self.lock:
             first = not self.ended.is_set()
             self.ended.set()
-            return first
+        if first and self.link:
+            hang_up(self.link)
+        return first
 
     def gave_up(self, reason: str) -> dict:
         if not self.sent or self.reads:
@@ -269,6 +285,7 @@ class Connector:
         self.config = config
         self.verified: Settings | None = None
         self.calls: dict = {}
+        self.workers = threading.Semaphore(MAX_WORKERS)
         self.lock = threading.Lock()
         self.out = threading.Lock()
 
@@ -323,6 +340,7 @@ class Connector:
         call = Call(tool, arguments)
         with self.lock:
             full = len(self.calls) >= MAX_CALLS
+            full = full or not self.workers.acquire(blocking=False)
             if not full:
                 self.calls[key] = call
         if full:
@@ -334,6 +352,12 @@ class Connector:
         threading.Thread(target=self.work, args=(key, call, timer), daemon=True).start()
 
     def work(self, key, call: Call, timer: threading.Timer) -> None:
+        try:
+            self.finish(key, call, timer)
+        finally:
+            self.workers.release()
+
+    def finish(self, key, call: Call, timer: threading.Timer) -> None:
         try:
             result = self.perform(call)
         except Ended:
@@ -371,8 +395,8 @@ class Connector:
         unsure = False  # an earlier attempt was sent, and nobody knows what became of it
         while True:
             try:
-                refused = None if self.verified == settings else self.verify(settings)
-                result = refused or post(settings, call.tool, call.arguments, call.sending)
+                refused = None if self.verified == settings else self.verify(settings, call)
+                result = refused or post(settings, call.tool, call.arguments, call.connected)
                 if unsure and result.get("isError"):
                     return call.gave_up("The relay refused another attempt.")
                 return result
@@ -391,9 +415,9 @@ class Connector:
                 if call.ended.wait(pause):
                     raise Ended() from None
 
-    def verify(self, settings: Settings) -> dict | None:
+    def verify(self, settings: Settings, call: Call) -> dict | None:
         """Make sure the key belongs to the agent named in the config, before it is used for anything else."""
-        me = post(settings, "whoami", {})
+        me = post(settings, "whoami", {}, lambda sock: call.connected(sock, sending=False))
         if me.get("isError"):
             return me  # such as "too many calls"
         who = me.get("structuredContent")

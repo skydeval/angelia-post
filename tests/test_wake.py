@@ -257,7 +257,8 @@ class FakeRelay(unittest.TestCase):
             program.write_text(f"#!{sys.executable}\nimport json,os,sys\n"
                                f"json.dump([sys.argv[1:], dict(os.environ)], open({str(Path(folder) / 'out')!r}, 'w'))\n")
             program.chmod(0o755)
-            with patch.dict(os.environ, {"TEST_KEY": KEY, "AUTH": f"Bearer {KEY}", "KEEP": "1"}):
+            with patch.dict(os.environ, {"TEST_KEY": KEY, "AUTH": f"Bearer {KEY}", "KEEP": "1",
+                                         "PEER": "Bearer rl_" + "p" * 43, "OPERATOR": "rlo_" + "o" * 43}):
                 way = wake.Codex(str(program), THREAD, KEY)
                 self.assertTrue(way.ready())
                 self.assertEqual(way.deliver(), "submitted")
@@ -265,6 +266,7 @@ class FakeRelay(unittest.TestCase):
             self.assertEqual(arguments, ["queue", "--thread", THREAD, "--message", wake.WAKE])
             self.assertEqual(environment["KEEP"], "1")
             self.assertNotIn(KEY, json.dumps(environment))
+            self.assertFalse({"PEER", "OPERATOR"} & set(environment))
 
             program.write_text("#!/bin/sh\nexit 7\n")
             log = io.StringIO()
