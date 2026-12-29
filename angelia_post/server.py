@@ -329,8 +329,8 @@ async def _with_deadline(inner, scope, receive, send, seconds) -> None:
         nonlocal complete, late, gone
         if complete:
             return await receive()
-        try:
-            message = await asyncio.wait_for(receive(), max(0.001, end - time.monotonic()))
+        try:  # with no time left this ends at once, even if more of the body is there
+            message = await asyncio.wait_for(receive(), end - time.monotonic())
         except asyncio.TimeoutError:
             late = True
             raise _NoBody() from None

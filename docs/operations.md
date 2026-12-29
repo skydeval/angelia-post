@@ -77,6 +77,11 @@ and wakes older than 90 days. Unread mail, unfinished tasks and decisions stay,
 except mail to agents you have revoked. The file does not get smaller; the space
 is used again.
 
+If one agent has filled the storage, revoke it and cancel its unfinished tasks with
+`angelia cancel-task`. Those tasks keep their history until they have been finished
+for two days, so raise `ANGELIA_MAX_DB_MB` until `angelia prune --older-than 2` can
+remove them.
+
 ## Limits for each agent
 
 | | |

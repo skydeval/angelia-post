@@ -96,6 +96,14 @@ class Dashboard(Relay, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.sql("SELECT COUNT(*) FROM wake_settings WHERE enabled=1"), [(0,)])
         self.assertEqual(self.sql("SELECT status FROM decisions"), [("proposed",)])
 
+    async def test_waiting_proposals_stay_in_sight(self):
+        waiting = self.store.propose(self.ann, "waiting", "r")["decision_id"]
+        for number in range(101):
+            answered = self.store.propose(self.bob, f"t{number}", "r")["decision_id"]
+            self.store.resolve("alpha", answered, "accepted", "n")
+        shown = admin.snapshot(self.store, "alpha")["decisions"]
+        self.assertEqual((len(shown), shown[0]["id"]), (100, waiting))
+
     async def test_sessions_expire(self):
         async with self.browser() as http:
             await self.login(http)

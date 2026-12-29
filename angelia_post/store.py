@@ -256,7 +256,7 @@ class Store:
         try:
             os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         except FileExistsError:
-            pass
+            self._keep_private()
         deadline = time.monotonic() + 15
         while True:
             try:
@@ -265,6 +265,14 @@ class Store:
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.05)
+
+    def _keep_private(self) -> None:
+        """A copied or restored file may have come with wider permissions."""
+        if os.name == "posix" and self.path.is_file() and self.path.stat().st_mode & 0o077:
+            try:
+                self.path.chmod(0o600)
+            except OSError:
+                pass  # not our file, or a file system without permissions
 
     def _setup(self) -> None:
         with self.connect() as c:

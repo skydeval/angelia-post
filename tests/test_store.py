@@ -343,6 +343,9 @@ class Files(unittest.TestCase):
         Store(self.path).init()
         self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(os.stat(self.path.parent).st_mode), 0o700)
+        self.path.chmod(0o644)  # as a restored copy may be
+        Store(self.path).init()
+        self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o600)
         Store(self.path).init()
         Store(self.path).require()
 

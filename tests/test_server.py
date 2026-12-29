@@ -217,6 +217,23 @@ class Slow(Relay, unittest.TestCase):
             s.close()
             time.sleep(0.5)
 
+    def test_a_body_that_keeps_coming_is_cut_off(self):
+        sent = []
+
+        async def receive():
+            await asyncio.sleep(0)
+            return {"type": "http.request", "body": b"x", "more_body": True}
+
+        async def send(message):
+            sent.append(message)
+
+        async def inner(scope, receive, send):
+            while True:
+                await receive()
+
+        asyncio.run(asyncio.wait_for(server._with_deadline(inner, {"type": "http"}, receive, send, 0.2), 3))
+        self.assertEqual(sent[0]["status"], 408)
+
     def test_an_agents_slow_body_is_cut_off(self):
         base = serve_store(self, body_seconds=0.5)
         s = slow_request(base, "/mcp", {"Authorization": "Bearer " + self.keys["alpha", "ann"],

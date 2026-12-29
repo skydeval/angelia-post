@@ -273,7 +273,7 @@ function decisions(limit) {
       decision.status === "proposed" && el("p", { class: "buttons" }, ask("accepted", "Accept"), ask("rejected", "Reject")),
     );
   });
-  return panel("Decisions", "Your answer is a record. It does not let an agent do anything.", items, "No proposals yet.");
+  return panel("Decisions", "Waiting proposals come first. Your answer is a record. It does not let an agent do anything.", items, "No proposals yet.");
 }
 
 function reservations() {

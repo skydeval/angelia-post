@@ -55,7 +55,7 @@ def snapshot(s: Store, project: str | None) -> dict:
             "agents": agents,
             "messages": s.rows(c, s.MAIL + "WHERE project=? ORDER BY id DESC LIMIT 100", one),
             "tasks": s.rows(c, s.TASK + "WHERE project=? ORDER BY updated DESC, seq DESC LIMIT 100", one),
-            "decisions": s.rows(c, s.DECISION + "WHERE project=? ORDER BY seq DESC LIMIT 100", one),
+            "decisions": s.rows(c, s.DECISION + "WHERE project=? ORDER BY status='proposed' DESC, seq DESC LIMIT 100", one),
             "leases": s.rows(c, "SELECT path, owner, expires FROM leases WHERE project=? AND expires>? "
                                 "ORDER BY path_key LIMIT 200", (project, now)),
             "wakes": s.rows(c, "SELECT w.recipient, w.covers_id, w.adapter, w.status, w.created, w.updated, "

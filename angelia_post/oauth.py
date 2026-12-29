@@ -279,6 +279,9 @@ def atproto_account(fetch, attempt: dict, client_id: str, redirect: str, code: s
         "code_verifier": attempt["verifier"]}, attempt["key"], time.monotonic() + WHOLE)
     if answer.get("sub") != attempt["did"]:
         raise Failure("wrong-account")
+    token = answer.get("access_token")
+    if "error" in answer or not (isinstance(token, str) and token) or str(answer.get("token_type")).lower() != "dpop":
+        raise Failure("refused")
     if "atproto" not in str(answer.get("scope")).split():
         raise Failure("refused")
     return attempt["did"], attempt["name"]

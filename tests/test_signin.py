@@ -37,7 +37,7 @@ class Providers:
 
     def __init__(self):
         self.calls, self.user, self.sub, self.scope = [], 42, DID, "atproto"
-        self.changes = {}
+        self.changes, self.token = {}, {}
         self.challenge = self.hold = None
 
     def __call__(self, url, end, *, form=None, headers=None):
@@ -73,7 +73,7 @@ class Providers:
                 return answer({"request_uri": "urn:x:1"}, 201)
             if form["code"] != "good" or not self.verified(form):
                 return answer({"error": SECRET}, 400)
-            return answer({"access_token": "t", "sub": self.sub, "scope": self.scope})
+            return answer({"access_token": "t", "token_type": "DPoP", "sub": self.sub, "scope": self.scope, **self.token})
         return answer({}, 404)
 
     def verified(self, form):
@@ -359,6 +359,16 @@ class AccountTests(Case):
         self.assertEqual(await self.connect(http, "github"), "#connected")
         release.set()
         self.assertEqual([answer.status_code for answer in await asyncio.gather(*held)], [200] * 3)
+
+    async def test_an_incomplete_token_answer_connects_nothing(self):
+        http = await self.ready()
+        for changes in ({"access_token": None}, {"access_token": ""}, {"access_token": 5}, {"token_type": "Bearer"},
+                        {"token_type": None}, {"error": "x"}):
+            self.providers.token = changes
+            self.assertEqual(await self.connect(http, "atproto"), "#refused", changes)
+        self.assertEqual(signin.accounts(self.store), {})
+        self.providers.token = {"token_type": "dpop"}
+        self.assertEqual(await self.connect(http, "atproto"), "#connected")
 
     async def test_used_attempts_are_limited(self):
         http = await self.ready()
