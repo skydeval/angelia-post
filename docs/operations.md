@@ -17,7 +17,7 @@ terminal.
 | `angelia set-wake PROJECT NAME on\|off` | Allows or stops [wakes](wake.md). |
 | `angelia release-task PROJECT TASK` | Takes a task from its holder and reopens it. |
 | `angelia cancel-task PROJECT TASK` | Cancels an unfinished task. |
-| `angelia list-decisions PROJECT` | Proposals and your answers. |
+| `angelia list-decisions PROJECT` | All proposals and your answers. The dashboard shows up to 100. |
 | `angelia resolve-decision PROJECT ID accepted\|rejected --note TEXT` | Answers a proposal. |
 | `angelia audit PROJECT` | Recent events in a project. |
 | `angelia audit --relay` | Sign-ins, password and account changes, and prunes. |

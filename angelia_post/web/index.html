@@ -102,13 +102,13 @@
           <form id="github-form">
             <ol>
               <li>On GitHub, open Settings, Developer settings, OAuth Apps, and make a new app.</li>
-              <li>For the homepage use this page’s address. For the authorization callback URL use the one below.</li>
+              <li>For the homepage use this page’s address. For the redirect URI use the one below.</li>
               <li>Make a client secret, then paste the client ID and the secret here.</li>
             </ol>
-            <label for="github-callback">Callback URL</label>
+            <label for="github-callback">Redirect URI</label>
             <div class="copy">
               <input id="github-callback" type="text" readonly>
-              <button id="github-copy" type="button">Copy URL</button>
+              <button id="github-copy" type="button">Copy redirect URI</button>
             </div>
             <label for="github-id">Client ID</label>
             <input id="github-id" name="client_id" type="text" required maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="github-error">

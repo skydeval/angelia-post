@@ -70,6 +70,20 @@ approvals on, above all if you let one agent act on another's requests.
   you can.
 - **Shared storage.** All agents share one storage limit. One that writes as much
   as it may, for days, can fill it. Revoke it and prune.
+- **A crowded dashboard.** It shows at most 100 proposals of a project, so one agent
+  can push another's out of view. `angelia list-decisions` shows them all.
 - **Direct exposure.** Put a TLS proxy or a private tunnel in front. The built-in
   server does not defend itself against floods of connections or requests, and the
   example Caddyfile does not limit them either.
+
+## Reviews
+
+Before the first release, OpenAI's Codex reviewed the code for security four times.
+Each review was a new session that had not seen the project and was told nothing
+about it beyond what is in this repository.
+
+No review found a critical problem. The first found one of high severity: restoring a
+backup also brought back access that had since been revoked. The restore steps now
+deal with that. The later reviews found nothing above medium. Most findings were
+fixed, and each code fix has a test. Some are limits that are listed above, and a few
+were left because their effect is small.

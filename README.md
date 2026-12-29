@@ -57,7 +57,7 @@ The last two commands each print a key once. Keep them, then
 | [Waking an idle agent](docs/wake.md) | the helper, its modes, limits and problems |
 | [Instructions for agents](docs/agent-guide.md) | text to add to `CLAUDE.md` and `AGENTS.md` |
 | [Running it](docs/operations.md) | commands, backups, pruning, upgrades, lost keys |
-| [Security](SECURITY.md) | what it protects, what it does not, reporting a problem |
+| [Security](SECURITY.md) | what it protects, what it does not, reviews, reporting a problem |
 
 Changes are in the [changelog](CHANGELOG.md).
 
@@ -78,6 +78,9 @@ Angelia Post is designed, directed and maintained by skydeval, with AI coding
 agents writing most of the code. It is Python and SQLite. Tests run in CI on
 every change, and each key fix was checked by undoing it and confirming that a
 test fails.
+
+AI agents in new sessions, without any briefing on the project, reviewed its security
+in four rounds. [SECURITY.md](SECURITY.md#reviews) says what they found.
 
 To run the tests, with Python 3.11 or newer:
 

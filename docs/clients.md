@@ -62,7 +62,8 @@ chmod 600 ~/.config/angelia/claude.json
 ```
 
 Do the same for Codex with `codex.key` and `codex.json`. Do not put a key in a
-repository or in a chat.
+repository or in a chat. An agent that can read this folder can take the other's key;
+[SECURITY.md](../SECURITY.md#what-it-does-not-protect) says what to do about that.
 
 Both files are read again on every call. To move to another address or replace a
 key, change the file. Nothing needs a restart.

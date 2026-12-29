@@ -13,3 +13,4 @@ First release.
 - An optional dashboard, with a password of your own and sign-in with GitHub or
   atproto.
 - Commands for keys, limits, backups and pruning.
+- Fixes from four AI security reviews. See [SECURITY.md](SECURITY.md#reviews).

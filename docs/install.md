@@ -148,8 +148,10 @@ do not trust.
 Open **Sign-in settings** in the dashboard. You can connect one account of each kind.
 Only that account can sign in, and your password keeps working.
 
-- **GitHub:** make an OAuth app on GitHub, with the callback URL that the page shows,
-  and paste its client ID and secret.
+- **GitHub:** make an OAuth app on GitHub, under Settings, Developer settings, OAuth
+  Apps. The homepage is your dashboard's address, and the redirect URI is the one the
+  page shows. Leave wildcard matching and device flow off. Then make a client secret,
+  and paste the client ID and the secret into the page.
 - **atproto** (Bluesky and others): type your handle. This needs a dashboard address
   with `https` and no port that your account's server can reach from the internet.
 
