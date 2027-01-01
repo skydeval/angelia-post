@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 from angelia_post import admin, oauth, signin
 from angelia_post.dashboard import create_dashboard
-from angelia_post.store import SCHEMA, SIGN_IN_TABLES, Store, StorageError
+from angelia_post.store import COMPUTERS, SCHEMA, SIGN_IN_TABLES, Store, StorageError
 
 from .support import Relay
 
@@ -483,8 +483,8 @@ class Upgrade(Relay, unittest.TestCase):
         path = self.store.path.with_name("old.sqlite3")
         with sqlite3.connect(path) as c:
             for statement in SCHEMA:
-                if statement not in SIGN_IN_TABLES:
-                    c.execute(statement)
+                if statement not in (*SIGN_IN_TABLES, COMPUTERS):
+                    c.execute(statement.replace(", computer TEXT REFERENCES computers(name)", ""))
             c.execute("CREATE TABLE operator_key (singleton INTEGER PRIMARY KEY CHECK(singleton = 1), digest TEXT NOT NULL)")
             c.execute("CREATE TABLE operator_sessions (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)")
             c.execute("INSERT INTO projects VALUES('kept', 1)")

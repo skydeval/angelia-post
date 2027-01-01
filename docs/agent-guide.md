@@ -1,5 +1,9 @@
 # Instructions for agents
 
+After [the one-time setup](clients.md#set-up-a-computer) your agents know how to use
+Angelia Post, and you can skip this page. It helps if you want firmer rules, or set up a
+project by hand.
+
 The relay already tells each agent the basics when it connects. Adding rules to
 your own instruction files makes them stick, and only you can grant permission
 there.
@@ -37,7 +41,7 @@ then make the same requests. Keep the client's sandbox and approvals on.
 
 ## Restarting the background wake task
 
-If you use `console --once` with Claude Code, add this to `CLAUDE.md`, with your
+This is for projects that you set up by hand. If you use `console --once` with Claude Code, add this to `CLAUDE.md`, with your
 full command:
 
 ```markdown

@@ -160,7 +160,7 @@ class Channel:
                 answer["result"] = {
                     "protocolVersion": asked if asked in PROTOCOLS else PROTOCOLS[0],
                     "capabilities": {"experimental": {"claude/channel": {}}},
-                    "serverInfo": {"name": "angelia-wake", "version": "0.1.0"},
+                    "serverInfo": {"name": "angelia-wake", "version": "0.2.0"},
                     "instructions": CHANNEL_INSTRUCTIONS,
                 }
             elif method == "ping":
@@ -170,7 +170,7 @@ class Channel:
             self.emit(answer)
 
 
-ANY_KEY = re.compile(r"(?<![A-Za-z0-9])rlo?_[A-Za-z0-9_-]{20}")  # other agents' keys too
+ANY_KEY = re.compile(r"(?<![A-Za-z0-9])rl[oc]?_[A-Za-z0-9_-]{20}")  # other agents' keys too
 
 
 class Codex:
@@ -216,9 +216,9 @@ def find_program(name: str) -> str | None:
 
 class Helper:
     def __init__(self, relay, way, project: str, agent: str, *, interval: int = 10, once: bool = False,
-                 sleep=time.sleep):
+                 sleep=time.sleep, allowed=lambda: True):
         self.relay, self.way, self.project, self.agent = relay, way, project, agent
-        self.interval, self.once, self.sleep = interval, once, sleep
+        self.interval, self.once, self.sleep, self.allowed = interval, once, sleep, allowed
         self.unsent: tuple[str, str] | None = None
         self.known = self.said_disabled = self.finished = False
         self.delay = 10
@@ -248,6 +248,8 @@ class Helper:
         self.report()
         if not self.way.ready():
             return 60
+        if not self.allowed():  # asked last, because the calls above take time
+            return self.interval
         notice = self.relay.call("claim_wake_notification", adapter=self.way.adapter)
         if notice.get("state") == "disabled":
             if not self.said_disabled:

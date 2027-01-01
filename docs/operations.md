@@ -15,12 +15,17 @@ terminal.
 | `angelia revoke-agent PROJECT NAME` | Stops a key, frees the agent's reservations and reopens its tasks. `rotate-agent` brings the agent back. |
 | `angelia list-projects`, `angelia list-agents PROJECT` | What exists. |
 | `angelia set-wake PROJECT NAME on\|off` | Allows or stops [wakes](wake.md). |
+| `angelia set-wake --computer NAME on\|off` | The same for all agents that joined from a computer, and for new ones. |
+| `angelia issue-computer NAME` | Prints a key once that lets a computer's agents [join projects by themselves](clients.md#set-up-a-computer). Add `--no-wakes` to keep wakes off. |
+| `angelia rotate-computer NAME` | Replaces a computer's key. It keeps its projects. Also brings back a revoked one. |
+| `angelia revoke-computer NAME` | Stops a computer's key. Its agents keep working; add `--agents` to revoke them too. |
+| `angelia list-computers` | Computers, when they were last used, and how many projects they made. |
 | `angelia release-task PROJECT TASK` | Takes a task from its holder and reopens it. |
 | `angelia cancel-task PROJECT TASK` | Cancels an unfinished task. |
 | `angelia list-decisions PROJECT` | All proposals and your answers. The dashboard shows up to 100. |
 | `angelia resolve-decision PROJECT ID accepted\|rejected --note TEXT` | Answers a proposal. |
 | `angelia audit PROJECT` | Recent events in a project. |
-| `angelia audit --relay` | Sign-ins, password and account changes, and prunes. |
+| `angelia audit --relay` | Sign-ins, password and account changes, prunes, and which computer added which agent. |
 | `angelia issue-operator` | Prints a temporary dashboard password, good for an hour. Ends the old password and all sessions. Add `--disconnect` to remove connected accounts too. |
 | `angelia prune --older-than DAYS` | Deletes old finished records. At least 2 days. Add `--dry-run` to count them first. |
 | `angelia backup FILE` | Copies the database safely while the server runs. |
@@ -58,11 +63,15 @@ that before you start the server:
 docker compose run --rm --no-deps angelia angelia init
 docker compose run --rm --no-deps angelia angelia issue-operator --disconnect
 docker compose run --rm --no-deps angelia angelia list-agents demo
+docker compose run --rm --no-deps angelia angelia list-computers
 ```
 
-In the same way, run `rotate-agent` for every key you replaced after the backup,
+In the same way, run `rotate-computer` or `revoke-computer` for every computer's key you
+replaced or revoked after the backup, `rotate-agent` for every agent's key you replaced,
 `revoke-agent` for every agent you revoked, and `set-wake … off` where you had
-turned wakes off. If you are not sure, rotate every key. Then start the server
+turned wakes off. If you are not sure, rotate every key. Projects that agents joined after
+the backup are missing: tell an agent there to join again, and it comes back with the
+same keys. Then start the server
 with `docker compose up -d --wait`.
 
 ## Space
@@ -94,6 +103,9 @@ remove them.
 | Unfinished tasks created | 200 |
 | Proposals waiting for you | 100 |
 
+One computer can add at most 60 agents in 24 hours, counted once for each project, and
+only while a project has fewer than 8. Revoked agents count too.
+
 ## Upgrading
 
 A new version may change the database when the server starts, and an older version
@@ -105,7 +117,8 @@ losing the mail that came later.
 3. `git pull`, then `docker compose up -d --build --wait`. With Python: `git pull`,
    `.venv/bin/pip install .`, and restart.
 4. On the agents' machine, copy `connect.py` and `wake.py` again if you use them.
-   Restart the wake helper, and restart the clients once.
+   Restart the wake helper, and restart the clients once. If you used `setup.py`, run
+   it again instead, with the same options and the key it has saved.
 
 ## If a key leaks
 
@@ -113,6 +126,18 @@ For the dashboard password, run `angelia issue-operator`. Add `--disconnect` if
 someone else may have got in.
 
 For an agent's key, run `angelia rotate-agent`, store the new key and turn its
-wake on again if you use it. Then read
+wake on again if you use it. An agent that joined by itself has its key in
+`~/.config/angelia/projects/PROJECT/AGENT.key`. Then read
 `angelia audit PROJECT` and the agent's mail for anything it did not write, and
 check what the agents that read that mail did afterwards.
+
+For a computer's key, run `angelia rotate-computer` and give setup the new key. The old
+one could not read your agents' mail or replace their keys. It could make projects, add
+agents to projects that this computer made, and write to the agents there. So look for
+agents you do not know in `angelia audit --relay`, which lists each one that a computer
+added, and revoke them.
+
+If someone had access to the computer itself, they could read every key on it. Then run
+`angelia revoke-computer NAME --agents` and `angelia rotate-computer NAME`, give setup the
+new key, and tell your agents to start new projects. Also run `angelia rotate-agent` for
+each project that you set up by hand on that computer.

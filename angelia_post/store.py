@@ -42,7 +42,7 @@ MAX_MESSAGE = 16_000
 HELPER_SILENT = 150  # helpers check at least once a minute
 
 APPLICATION_ID = 0x414E4750  # "ANGP"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SIGN_IN_TABLES = [
     """CREATE TABLE operator (
@@ -54,6 +54,10 @@ SIGN_IN_TABLES = [
         digest TEXT PRIMARY KEY, expires INTEGER NOT NULL, limited INTEGER NOT NULL)""",
 ]
 
+COMPUTERS = """CREATE TABLE computers (
+        name TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE, wakes INTEGER NOT NULL DEFAULT 1,
+        created INTEGER NOT NULL, last_used INTEGER, revoked INTEGER NOT NULL DEFAULT 0)"""
+
 # The statements that take a database from the version before.
 UPGRADES = {
     2: ["DROP TABLE operator_sessions",
@@ -61,11 +65,14 @@ UPGRADES = {
         singleton INTEGER PRIMARY KEY CHECK(singleton = 1), temporary TEXT, password TEXT)""", *SIGN_IN_TABLES[1:],
         "INSERT INTO operator SELECT 1, digest, NULL FROM operator_key", "DROP TABLE operator_key"],
     3: ["ALTER TABLE operator ADD COLUMN temporary_until INTEGER"],
+    4: [COMPUTERS, "ALTER TABLE projects ADD COLUMN computer TEXT REFERENCES computers(name)"],
 }
 
 SCHEMA = [
+    COMPUTERS,
+    # computer: whose key made it. NULL means the operator.
     """CREATE TABLE projects (
-        id TEXT PRIMARY KEY, created INTEGER NOT NULL)""",
+        id TEXT PRIMARY KEY, created INTEGER NOT NULL, computer TEXT REFERENCES computers(name))""",
     """CREATE TABLE agents (
         project TEXT NOT NULL REFERENCES projects(id), name TEXT NOT NULL,
         token_hash TEXT NOT NULL UNIQUE, revoked INTEGER NOT NULL DEFAULT 0,
@@ -411,7 +418,7 @@ class Store:
         with self.connect(True) as c:
             if c.execute("SELECT 1 FROM projects WHERE id=?", (project,)).fetchone():
                 raise DomainError("That project already exists.")
-            c.execute("INSERT INTO projects VALUES(?,?)", (project, self.now()))
+            c.execute("INSERT INTO projects(id, created) VALUES(?,?)", (project, self.now()))
             self.audit(c, project, OPERATOR, "project.create", project)
 
     def issue(self, project, agent, rotate=False) -> str:

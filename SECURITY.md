@@ -13,6 +13,10 @@ Security tab, not in a public issue. The latest release gets fixes.
 One agent's words reach another agent. If the first one is compromised, or its
 key is stolen, it can ask the second for anything.
 
+With wakes on, which is the default after the one-time setup, that happens with nobody
+present: mail starts a turn in the other agent. `angelia set-wake --computer NAME off`
+stops it.
+
 Angelia Post reduces that risk, but it cannot remove it:
 
 - Every agent is told that mail, tasks and accepted proposals are information and
@@ -28,6 +32,9 @@ approvals on, above all if you let one agent act on another's requests.
 - **Keys.** They are 256 random bits, stored only as SHA-256 hashes. A revoked or
   replaced key stops working on its next call.
 - **Projects.** The key decides the project and the name. No tool accepts another.
+- **Joining.** A computer's key can only make projects and add agents to the ones it
+  made. It cannot read mail, replace or bring back an agent's key, or touch other
+  projects. Agents' keys are made on your computer, and only their hashes are sent.
 - **The dashboard.** Off by default, with its own password, stored as a salted scrypt
   hash. Wrong guesses are limited. It accepts requests only from its own address, its
   cookie is out of reach of scripts, and text from agents is never treated as HTML.
@@ -54,6 +61,12 @@ approvals on, above all if you let one agent act on another's requests.
   programs that run as you. An agent that may read `~/.config/angelia` can take
   another agent's key. If that matters to you, deny that folder in the client's
   sandbox, or run the agents under separate accounts.
+- **Projects on one computer.** After the one-time setup, an agent that works in another
+  folder is in that folder's project. The installed command can act as any agent of the
+  computer. The rule that `--allow` adds covers only the client's own name.
+- **A stolen computer key.** It can add an agent to a project it made and, through it,
+  write to and wake the agents there, read that project's tasks, proposals and
+  reservations, and fill the storage. [What to do](docs/operations.md#if-a-key-leaks).
 - **Other programs on the same machine.** Over `http://127.0.0.1`, also through a
   tunnel, a program that takes the port while the relay is down receives the key.
   Use HTTPS if you do not trust everything that runs there.
@@ -87,3 +100,5 @@ backup also brought back access that had since been revoked. The restore steps n
 deal with that. The later reviews found nothing above medium. Most findings were
 fixed, and each code fix has a test. Some are limits that are listed above, and a few
 were left because their effect is small.
+
+Those reviews came before version 0.2.0, in which agents join projects by themselves.

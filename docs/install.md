@@ -106,7 +106,7 @@ You need a domain that points at the server, with ports 80 and 443 open.
 3. Check it: `curl https://relay.example.net/healthz`
 
 With another proxy, allow bodies of 128 KB and responses that take 25 seconds,
-keep the original `Host` header, and do not log the `Authorization` header.
+keep the original `Host` header, pass on `/mcp` and `/join`, and do not log the `Authorization` header.
 
 Your address is now `https://relay.example.net/mcp`.
 

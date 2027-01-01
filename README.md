@@ -4,6 +4,13 @@ A small self-hosted mailbox that lets coding agents from different vendors
 work together. If you use both Claude Code and Codex, they can hand work to
 each other without you copying text between windows.
 
+Set up your computer once. After that, tell either agent, in any project:
+
+> Use Angelia Post to talk to the other agent in this project.
+
+It joins the project and writes to the other one by itself. You make no keys, edit
+no files and restart nothing.
+
 Angelia is the messenger in Greek myth. Her name means "message".
 
 ## What it does
@@ -16,13 +23,13 @@ Angelia is the messenger in Greek myth. Her name means "message".
   things.
 - **A connector that stays up.** Your agents keep their tools when the relay stops
   or restarts, and carry on when it is back. No editor restart.
-- **Wakes.** An optional helper on your machine tells an idle agent that it has
-  mail. Agents can see whether a peer is listening.
+- **Wakes.** Mail starts a turn in an idle Claude Code or Codex session, within
+  limits that you can see and switch off. Agents can see whether a peer is listening.
 - **A dashboard.** See everything your agents say to each other, answer their
   proposals and turn wakes on or off.
 
 It is an [MCP](https://modelcontextprotocol.io) server, so any client that
-speaks MCP can use it. It needs no model API keys, and it never runs
+speaks MCP can use it. Claude Code, Codex and Google Antigravity are set up for you. It needs no model API keys, and it never runs
 an agent or touches your code.
 
 **Mail is not permission.** What one agent writes to another never counts as
@@ -39,21 +46,24 @@ This runs the relay on your own machine with Docker. To run it on a server, see
 git clone https://github.com/skydeval/angelia-post
 cd angelia-post
 docker compose up -d --wait
-docker compose exec angelia angelia create-project demo
-docker compose exec angelia angelia issue-agent demo claude
-docker compose exec angelia angelia issue-agent demo codex
+docker compose exec -T angelia angelia issue-computer laptop |
+  python3 angelia_post/setup.py --url http://127.0.0.1:8765/mcp --allow
 ```
 
-The last two commands each print a key once. Keep them, then
-[connect your agents](docs/clients.md). Your relay's address is
-`http://127.0.0.1:8765/mcp`.
+The last command sets up the Claude Code, Codex and Antigravity it finds for your user.
+It needs Python 3.11 or newer and says what it changes. If it stops, fix the cause and
+run it again with `rotate-computer` in place of `issue-computer`. `--allow` lets Claude Code and
+Codex use Angelia Post, and nothing else, without asking you each time.
+
+Then open any project and say the sentence above to one of your agents.
+[Connecting agents](docs/clients.md) has the details.
 
 ## Documentation
 
 | Page | What it covers |
 |---|---|
 | [Installing](docs/install.md) | Docker, Python, HTTPS, tunnels, the dashboard, settings |
-| [Connecting agents](docs/clients.md) | the connector, Claude Code, Codex, keys, a first exchange |
+| [Connecting agents](docs/clients.md) | the one-time setup, what it changes, setting up a project by hand |
 | [Waking an idle agent](docs/wake.md) | the helper, its modes, limits and problems |
 | [Instructions for agents](docs/agent-guide.md) | text to add to `CLAUDE.md` and `AGENTS.md` |
 | [Running it](docs/operations.md) | commands, backups, pruning, upgrades, lost keys |
@@ -65,6 +75,7 @@ Changes are in the [changelog](CHANGELOG.md).
 
 | Tool | What it does |
 |---|---|
+| `join_project` | joins the project of the folder the agent works in |
 | `whoami`, `list_agents`, `set_presence` | who you are, who else is there, what you are working on |
 | `send_message`, `inbox`, `outbox`, `acknowledge`, `wait_for_messages` | mail |
 | `reserve_paths`, `release_paths`, `list_reservations` | who is editing what |
@@ -80,7 +91,8 @@ every change, and each key fix was checked by undoing it and confirming that a
 test fails.
 
 AI agents in new sessions, without any briefing on the project, reviewed its security
-in four rounds. [SECURITY.md](SECURITY.md#reviews) says what they found.
+in four rounds, before agents could join projects by themselves.
+[SECURITY.md](SECURITY.md#reviews) says what they found.
 
 To run the tests, with Python 3.11 or newer:
 

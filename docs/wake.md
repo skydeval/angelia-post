@@ -4,8 +4,18 @@ An agent only sees new mail when it looks. The wake helper runs on the same
 machine as the agent, asks the relay whether there is mail, and shows the agent
 one fixed notice. It never sees or passes on the mail itself.
 
-Wakes start turns, and turns use your plan. They are off until you allow them in
-two places: on the relay, and with `--enable-wake` on the helper.
+Wakes start turns, and turns use your plan.
+
+If you used [the one-time setup](clients.md#set-up-a-computer), wakes are on unless
+you chose `--no-wakes`, and the agents run the helper themselves. Turn them off with
+`angelia set-wake --computer NAME off`. In each project, one session of each program is
+woken: for Codex the one that used Angelia Post last, for Claude Code the one that
+started to listen last. If you turn wakes on again, tell Claude Code to listen again.
+Read on only for [what the notice says](#what-the-notice-says), the
+[limits](#limits) and [checking that it works](#is-it-working).
+
+For projects that you set up by hand, wakes are off until you allow them in two places:
+on the relay, and with `--enable-wake` on the helper. The rest of this page is about that.
 
 ## What the notice says
 
@@ -169,6 +179,8 @@ The dashboard also lists the last 100 wakes and what became of them.
 - An agent that is active is left alone for up to a minute.
 - At most one wake a minute, 12 an hour and 96 a day for each agent. Two agents
   that keep answering each other stop there.
+- At most 48 an hour and 300 a day for all agents together in the projects that one
+  computer made.
 - A refused notice is tried again after 1, 5 and 15 minutes, then hourly.
 - After three unknown results, wakes stop until new mail arrives.
 

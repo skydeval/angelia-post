@@ -26,6 +26,7 @@ import uuid
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+# A newer protocol would let Codex share one process between chats, which breaks the wakes in agent.py.
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 DEADLINE = 45        # every call is answered by then; Codex gives up at 60
 CONNECT_WITHIN = 5
@@ -54,7 +55,7 @@ INSTRUCTIONS = (
 )
 TOOLS = [json.loads(tool) for tool in (
     "{\"name\":\"whoami\",\"description\":\"Your agent name, your project and how many messages you have not acknowledged.\",\"inputSchema\":{\"properties\":{},\"title\":\"whoamiArguments\",\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":true,\"openWorldHint\":false}}",
-    "{\"name\":\"list_agents\",\"description\":\"Agents in your project. listening is about the wake helper only: yes, no (no helper is running) or off. It does not show that the agent itself is connected.\",\"inputSchema\":{\"properties\":{},\"title\":\"list_agentsArguments\",\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":true,\"openWorldHint\":false}}",
+    "{\"name\":\"list_agents\",\"description\":\"Agents in your project. listening is about the wake helper only: yes, no (no helper is running) or off. It does not show that the agent itself is connected. last_seen is null for an agent that has not called yet.\",\"inputSchema\":{\"properties\":{},\"title\":\"list_agentsArguments\",\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":true,\"openWorldHint\":false}}",
     "{\"name\":\"set_presence\",\"description\":\"Set a short line about what you are working on, visible to your project.\",\"inputSchema\":{\"properties\":{\"status\":{\"title\":\"Status\",\"type\":\"string\"}},\"required\":[\"status\"],\"title\":\"set_presenceArguments\",\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}}",
     "{\"name\":\"send_message\",\"description\":\"Send mail to a peer. kind is chat, handoff, review, finding or status. Set client_key so a retry is not sent twice.\",\"inputSchema\":{\"properties\":{\"recipient\":{\"title\":\"Recipient\",\"type\":\"string\"},\"subject\":{\"title\":\"Subject\",\"type\":\"string\"},\"body\":{\"title\":\"Body\",\"type\":\"string\"},\"kind\":{\"default\":\"chat\",\"title\":\"Kind\",\"type\":\"string\"},\"task_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Task Id\"},\"reply_to\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Reply To\"},\"client_key\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Client Key\"}},\"required\":[\"recipient\",\"subject\",\"body\"],\"title\":\"send_messageArguments\",\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false}}",
     "{\"name\":\"inbox\",\"description\":\"Your mail, oldest first. Reading does not acknowledge it. For the next page pass next_after_id as after_id.\",\"inputSchema\":{\"properties\":{\"unread_only\":{\"default\":true,\"title\":\"Unread Only\",\"type\":\"boolean\"},\"after_id\":{\"default\":0,\"title\":\"After Id\",\"type\":\"integer\"},\"limit\":{\"default\":10,\"title\":\"Limit\",\"type\":\"integer\"}},\"title\":\"inboxArguments\",\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":true,\"openWorldHint\":false}}",
@@ -166,7 +167,30 @@ def post(to: Settings, tool: str, arguments: dict, connected) -> dict:
         raise Problem("The text contains invalid Unicode.") from None
     if len(body) > MAX_REQUEST:
         raise Problem("The call is too large for the relay.")
-    url = urlsplit(to.url)
+    status, wait, text = exchange(to.url, urlsplit(to.url).path, to.key, body, connected)
+    if status == 200:
+        return read_answer(text, to)
+    if status == 401:
+        raise Problem(f"The relay refused the key in {to.token_file}. It may have been replaced or revoked.")
+    refuse(status, wait, to.host, to.config)
+
+
+def refuse(status: int, wait: str, host: str, config: str):
+    """Raise what an answer other than 200 or 401 means."""
+    if status == 429:
+        raise Problem(f"Too many requests. Wait {wait if re.fullmatch('[0-9]{1,4}', wait) else 60} s and try again.")
+    if status == 413:
+        raise Problem("The call is too large for the relay or its proxy.")
+    if status >= 500:
+        raise Failed(f"The relay at {host} is not ready (it answered {status}).")
+    raise Problem(f"The relay at {host} answered {status}. Check the url in {config}.")
+
+
+def exchange(address: str, path: str, key: str, body: bytes, connected=lambda sock: None, statuses=(200,),
+             seconds: float = DEADLINE) -> tuple[int, str, bytes]:
+    """Send one request. Returns the status, Retry-After, and the body if the status is one of `statuses`."""
+    url = urlsplit(address)
+    host = url.netloc
     # http.client knows no proxies and follows no redirects.
     if url.scheme == "https":
         link = http.client.HTTPSConnection(url.hostname, url.port, timeout=CONNECT_WITHIN,
@@ -177,16 +201,16 @@ def post(to: Settings, tool: str, arguments: dict, connected) -> dict:
         try:
             link.connect()
         except socket.gaierror:
-            raise Failed(f"The name {to.host} was not found.") from None
+            raise Failed(f"The name {host} was not found.") from None
         except ssl.SSLCertVerificationError:
-            raise Failed(f"The certificate of {to.host} was not accepted.") from None
+            raise Failed(f"The certificate of {host} was not accepted.") from None
         except OSError:
-            raise Failed(f"The relay at {to.host} cannot be reached.") from None
+            raise Failed(f"The relay at {host} cannot be reached.") from None
         connected(link.sock)
-        link.sock.settimeout(DEADLINE)
+        link.sock.settimeout(seconds)
         try:
-            link.request("POST", url.path, body, {
-                "Authorization": "Bearer " + to.key,
+            link.request("POST", path, body, {
+                "Authorization": "Bearer " + key,
                 "Content-Type": "application/json",
                 "Accept": "application/json, text/event-stream",
                 "MCP-Protocol-Version": PROTOCOLS[0],
@@ -194,22 +218,12 @@ def post(to: Settings, tool: str, arguments: dict, connected) -> dict:
             })
             response = link.getresponse()
             status, wait = response.status, response.getheader("Retry-After", "")
-            text = response.read(MAX_ANSWER + 1) if status == 200 else b""
+            text = response.read(MAX_ANSWER + 1) if status in statuses else b""
         except (OSError, http.client.HTTPException):
-            raise Failed(f"The relay at {to.host} did not answer.") from None
+            raise Failed(f"The relay at {host} did not answer.") from None
     finally:
         link.close()
-    if status == 200:
-        return read_answer(text, to)
-    if status == 401:
-        raise Problem(f"The relay refused the key in {to.token_file}. It may have been replaced or revoked.")
-    if status == 429:
-        raise Problem(f"Too many requests. Wait {wait if re.fullmatch('[0-9]{1,4}', wait) else 60} s and try again.")
-    if status == 413:
-        raise Problem("The call is too large for the relay or its proxy.")
-    if status >= 500:
-        raise Failed(f"The relay at {to.host} is not ready (it answered {status}).")
-    raise Problem(f"The relay at {to.host} answered {status}. Check the url in {to.config}.")
+    return status, wait, text
 
 
 def hang_up(sock: socket.socket) -> None:
@@ -250,6 +264,7 @@ class Call:
         self.lock = threading.Lock()
         self.sent = False
         self.link: socket.socket | None = None
+        self.meta: dict = {}
         self.ended = threading.Event()
 
     def connected(self, sock: socket.socket, sending: bool = True) -> None:
@@ -281,13 +296,23 @@ class Call:
 
 
 class Connector:
-    def __init__(self, config: str):
+    """agent.py builds on this one: it finds the settings by folder and adds a tool."""
+
+    instructions = INSTRUCTIONS
+
+    def __init__(self, config: str = ""):
         self.config = config
         self.verified: Settings | None = None
         self.calls: dict = {}
         self.workers = threading.Semaphore(MAX_WORKERS)
         self.lock = threading.Lock()
         self.out = threading.Lock()
+
+    def settings(self) -> Settings:
+        return read_settings(self.config)
+
+    def tools(self) -> list:
+        return TOOLS
 
     def emit(self, message: dict) -> None:
         line = json.dumps({"jsonrpc": "2.0", **message}, separators=(",", ":")).encode() + b"\n"
@@ -322,11 +347,11 @@ class Connector:
             self.emit({"id": key, "result": {
                 "protocolVersion": asked if asked in PROTOCOLS else PROTOCOLS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "angelia-post", "version": "0.1.0"},
-                "instructions": INSTRUCTIONS,
+                "serverInfo": {"name": "angelia-post", "version": "0.2.0"},
+                "instructions": self.instructions,
             }})
         elif method == "tools/list":
-            self.emit({"id": key, "result": {"tools": TOOLS}})
+            self.emit({"id": key, "result": {"tools": self.tools()}})
         elif method == "ping":
             self.emit({"id": key, "result": {}})
         else:
@@ -338,6 +363,7 @@ class Connector:
         if not isinstance(tool, str) or not isinstance(arguments, dict):
             return self.emit({"id": key, "error": {"code": -32602, "message": "Invalid tool call"}})
         call = Call(tool, arguments)
+        call.meta = params["_meta"] if isinstance(params.get("_meta"), dict) else {}
         with self.lock:
             full = len(self.calls) >= MAX_CALLS
             full = full or not self.workers.acquire(blocking=False)
@@ -389,7 +415,7 @@ class Connector:
                 del self.calls[key]
 
     def perform(self, call: Call) -> dict:
-        settings = read_settings(self.config)  # kept for every attempt
+        settings = self.settings()  # kept for every attempt
         give_up_at = None
         attempt = 0
         unsure = False  # an earlier attempt was sent, and nobody knows what became of it
@@ -434,7 +460,7 @@ class Connector:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="angelia-connect", description="Connect an agent on this machine to the relay.")
+    p = argparse.ArgumentParser(prog="angelia-connect", allow_abbrev=False, description="Connect an agent on this machine to the relay.")
     p.add_argument("--config", required=True, metavar="FILE",
                    help="JSON file with url, token_file, project and agent")
     a = p.parse_args(argv)

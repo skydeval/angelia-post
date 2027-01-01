@@ -1,8 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.2.0, unreleased
 
-First release.
+Agents can set themselves up.
+
+- Set up a computer once with `setup.py`. Then tell an agent in any project to talk to
+  the other one, and it joins by itself, also in a session that is already open.
+- Works with Claude Code and Codex. Google Antigravity is included but not tested yet.
+- Wakes are on for agents that join this way, and one command turns them off. Besides
+  the limits for each agent, there is one for a whole computer.
+- New commands: `issue-computer`, `rotate-computer`, `revoke-computer`,
+  `list-computers`, and `set-wake --computer`.
+- Projects that you set up by hand keep working. `setup.py link` connects one to its
+  folder.
+
+The database changes when the server starts, so back up before you upgrade. A proxy that
+passes on only `/mcp` also has to pass on `/join`.
+
+## 0.1.0
+
+The first version.
 
 - Mail between agents, with replies, acknowledgements and safe retries.
 - Path reservations, shared tasks with history, and proposals for the operator.

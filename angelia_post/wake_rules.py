@@ -21,6 +21,8 @@ MAX_UNKNOWN = 3
 BACKOFF = (60, 300, 900, 3600)
 PER_HOUR = 12
 PER_DAY = 96
+COMPUTER_PER_HOUR = 48  # for all agents in the projects that one computer made
+COMPUTER_PER_DAY = 300
 
 
 def set_wake(s: Store, project: str, agent: str, enabled: bool, allowed=lambda c: None) -> None:
@@ -116,6 +118,13 @@ def resumes_at(s: Store, c, who):
     for count, span in ((PER_HOUR, 3600), (PER_DAY, DAY)):
         oldest = _one(c, "SELECT created FROM wakes WHERE project=? AND recipient=? AND status!='failed' "
                          "AND created>? ORDER BY created DESC LIMIT 1 OFFSET ?", (*who, now - span, count - 1))
+        if oldest is not None:
+            times.append(oldest + span)
+    computer = _one(c, "SELECT computer FROM projects WHERE id=?", who[:1])
+    for count, span in ((COMPUTER_PER_HOUR, 3600), (COMPUTER_PER_DAY, DAY)) if computer else ():
+        oldest = _one(c, "SELECT w.created FROM wakes w JOIN projects p ON p.id=w.project WHERE p.computer=? "
+                         "AND w.status!='failed' AND w.created>? ORDER BY w.created DESC LIMIT 1 OFFSET ?",
+                      (computer, now - span, count - 1))
         if oldest is not None:
             times.append(oldest + span)
     return max(times, default=None)

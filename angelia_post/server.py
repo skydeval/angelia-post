@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import json
 import logging
 import os
 import sys
@@ -13,17 +14,19 @@ from functools import wraps
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
-from mcp.server.transport_security import TransportSecuritySettings
+from mcp.server.transport_security import TransportSecurityMiddleware, TransportSecuritySettings
 from mcp.types import ToolAnnotations
+from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from . import wake_rules
+from . import computers, wake_rules
 from .dashboard import create_dashboard
 from .store import Busy, DomainError, Identity, StorageError, Store
 
 log = logging.getLogger("angelia")
 
 MAX_BODY = 131072
+MAX_JOIN_BODY = 4096
 BODY_SECONDS = 10
 MAX_IN_FLIGHT = 32
 MAX_WAITING = 2
@@ -112,7 +115,7 @@ def add_tools(mcp: FastMCP, store: Store) -> None:
 
     @tool(reads=True)
     def list_agents() -> dict:
-        """Agents in your project. listening is about the wake helper only: yes, no (no helper is running) or off. It does not show that the agent itself is connected."""
+        """Agents in your project. listening is about the wake helper only: yes, no (no helper is running) or off. It does not show that the agent itself is connected. last_seen is null for an agent that has not called yet."""
         return {"agents": store.agents(caller())}
 
     @tool(repeatable=True)
@@ -268,14 +271,15 @@ def error(status: int, text: str, **headers) -> JSONResponse:
 def create_app(store: Store, *, allowed_hosts: list[str] | None = None, dashboard_origin: str | None = None,
                body_seconds: float = BODY_SECONDS):
     store.init()
+    security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=[*LOOPBACK_HOSTS, *(allowed_hosts or [])])
     mcp = FastMCP("Angelia Post", instructions=INSTRUCTIONS, stateless_http=True, json_response=True,
-                  streamable_http_path="/mcp", max_request_body_size=MAX_BODY,
-                  transport_security=TransportSecuritySettings(
-                      enable_dns_rebinding_protection=True, allowed_hosts=[*LOOPBACK_HOSTS, *(allowed_hosts or [])]))
+                  streamable_http_path="/mcp", max_request_body_size=MAX_BODY, transport_security=security)
     add_tools(mcp, store)
     inner = mcp.streamable_http_app()
     dashboard = create_dashboard(store, dashboard_origin) if dashboard_origin else None
     rate, in_flight = Rate(), Counter()
+    join = create_join(store, security, rate, body_seconds)
 
     async def app(scope, receive, send):
         if scope["type"] != "http":
@@ -285,6 +289,8 @@ def create_app(store: Store, *, allowed_hosts: list[str] | None = None, dashboar
             return await dashboard(scope, receive, send)
         if path == "/healthz" and scope["method"] == "GET":
             return await JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})(scope, receive, send)
+        if path == "/join":
+            return await join(scope, receive, send)
         if path != "/mcp":
             return await Response(status_code=404)(scope, receive, send)
         headers = {name.lower(): value.decode("latin-1") for name, value in scope["headers"]}
@@ -314,6 +320,68 @@ def create_app(store: Store, *, allowed_hosts: list[str] | None = None, dashboar
             current.reset(marker)
 
     return app
+
+
+def create_join(store: Store, security: TransportSecuritySettings, rate: Rate, body_seconds: float):
+    """Where the agents' machine adds its agents to a project. Not an MCP tool: it takes a computer key."""
+    hosts = TransportSecurityMiddleware(security)
+
+    async def read(receive) -> bytes | None:
+        body = b""
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return None
+            body += message.get("body", b"")
+            if len(body) > MAX_JOIN_BODY or not message.get("more_body", False):
+                return body
+
+    async def answer(scope, receive) -> Response | None:
+        request = Request(scope)
+        if "origin" in request.headers:
+            return error(403, "Origin denied")
+        scheme, _, secret = request.headers.get("authorization", "").partition(" ")
+        computer = computers.authenticate(store, secret) if scheme.lower() == "bearer" else None
+        if computer is None:
+            return error(401, "Unauthorized", WWW_Authenticate='Bearer realm="angelia-post"')
+        if request.method != "POST":
+            return error(405, "Use POST", Allow="POST")
+        refused = await hosts.validate_request(request, is_post=True)
+        if refused:
+            return refused
+        wait = rate.wait(computer.digest)
+        if wait:
+            return error(429, "Too many requests", Retry_After=str(wait))
+        try:
+            body = await asyncio.wait_for(read(receive), body_seconds)
+        except asyncio.TimeoutError:
+            return error(408, "The request body took too long", Connection="close")
+        if body is None:
+            return None  # the sender is gone
+        if len(body) > MAX_JOIN_BODY:
+            return error(413, "The request is too large", Connection="close")
+        try:
+            data = json.loads(body)
+        except (ValueError, RecursionError):
+            return error(400, "Invalid JSON")
+        return JSONResponse(computers.join(store, computer, data), headers={"Cache-Control": "no-store"})
+
+    async def join(scope, receive, send):
+        try:
+            response = await answer(scope, receive)
+        except computers.Refused as exc:
+            response = JSONResponse(exc.answer, status_code=409, headers={"Cache-Control": "no-store"})
+        except DomainError as exc:
+            response = error(400, str(exc))
+        except Busy:
+            response = error(503, "Relay busy", Retry_After="1")
+        except Exception as exc:
+            log.error("Unexpected error in a join", exc_info=exc)
+            response = error(500, "Internal error")
+        if response:
+            await response(scope, receive, send)
+
+    return join
 
 
 class _NoBody(BaseException):

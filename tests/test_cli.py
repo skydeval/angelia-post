@@ -12,8 +12,8 @@ from pathlib import Path
 
 from unittest.mock import patch
 
-from angelia_post import cli, server
-from angelia_post.store import Store
+from angelia_post import cli, computers, server
+from angelia_post.store import Store, token_hash
 
 
 class CommandLine(unittest.TestCase):
@@ -32,6 +32,27 @@ class CommandLine(unittest.TestCase):
     def test_nothing_creates_a_database_by_accident(self):
         self.assertIn(str(self.db), self.run_cli("create-project", "alpha", code=1))
         self.assertFalse(self.db.exists())
+
+    def test_computers(self):
+        self.run_cli("init")
+        token = self.run_cli("issue-computer", "Laptop")
+        self.assertRegex(token, r"\Arlc_[\w-]{43}\n\Z")
+        self.assertIn("rotate-computer", self.run_cli("issue-computer", "laptop", code=1))
+        self.run_cli("issue-computer", "desk", "--no-wakes")
+        store = Store(self.db)
+        laptop = computers.authenticate(store, token.strip())
+        computers.join(store, laptop, {"project": "demo", "agents": {"ann": token_hash("rl_a")}})
+        self.assertEqual([(p["id"], p["computer"]) for p in json.loads(self.run_cli("list-projects"))], [("demo", "laptop")])
+        self.assertEqual([(c["name"], c["wakes"], c["projects"]) for c in json.loads(self.run_cli("list-computers"))],
+                         [("desk", 0, 0), ("laptop", 1, 1)])
+        self.assertIn("for 1 it has", self.run_cli("set-wake", "--computer", "laptop", "off"))
+        self.assertIn("for 1 it has", self.run_cli("set-wake", "on", "--computer", "laptop"))
+        self.run_cli("set-wake", "demo", "on", code=1)
+        self.run_cli("set-wake", "demo", "ann", "on", "--computer", "laptop", code=1)
+        self.assertRegex(self.run_cli("rotate-computer", "laptop"), r"\Arlc_")
+        self.assertIsNone(computers.authenticate(store, token.strip()))
+        self.assertIn("revoked: 1", self.run_cli("revoke-computer", "laptop", "--agents"))
+        self.assertIn("demo/ann", self.run_cli("audit", "--relay"))
 
     def test_everyday_use(self):
         self.run_cli("init")
