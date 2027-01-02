@@ -43,6 +43,9 @@ In any project, tell either agent:
 
 > Use Angelia Post to talk to the other agent in this project.
 
+Other words work too, such as "set up Angelia Post", "start a conversation with the other
+agents here" or "ask Codex to review this".
+
 It joins, writes its message and tells you if the other agent has not been there yet.
 Then say the same sentence to that one. This also works in sessions that were open
 before the setup. Claude Code may need `/reload-skills` if it does not know Angelia Post.

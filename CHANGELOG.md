@@ -5,7 +5,8 @@
 Agents can set themselves up.
 
 - Set up a computer once with `setup.py`. Then tell an agent in any project to talk to
-  the other one, and it joins by itself, also in a session that is already open.
+  the other one, and it joins by itself, also in a session that is already open. It
+  understands other words too, such as "set up Angelia Post".
 - Works with Claude Code and Codex. Google Antigravity is included but not tested yet.
 - Wakes are on for agents that join this way, and one command turns them off. Besides
   the limits for each agent, there is one for a whole computer.

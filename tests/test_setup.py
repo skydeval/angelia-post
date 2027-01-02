@@ -140,6 +140,9 @@ class Installing(Case):
             text = self.text(f"{name}/angelia-post/SKILL.md")
             self.assertTrue(text.startswith("---\nname: angelia-post\ndescription: "))
             self.assertLess(len(text.splitlines()[2]), 1024)
+            about = text.splitlines()[2].removeprefix("description: ")
+            self.assertNotRegex(about, r": | #|^[\"'\[{&*!|>%@`]")  # it is plain YAML, so these would break it
+            self.assertIn("set up, start", about)
             self.assertIn(command, text)
             self.assertNotRegex(text, r"\{\{|\}\}|\{[a-z]+\}")
             for found in re.findall(r"--agent \S+ \w+ '(.*?)'", text):  # the examples are what they say they are

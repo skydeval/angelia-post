@@ -44,7 +44,7 @@ BEGIN, END = f"# {ENTRY}: begin, added by setup.py", f"# {ENTRY}: end"
 
 SKILL = """---
 name: angelia-post
-description: Talk to the other coding agents (Claude, Codex, Antigravity) that work in this project, through Angelia Post. Use it when the operator asks you to contact, ask, tell, hand work to or work together with another agent, to check for messages from one, or when a notice says you have unread mail in Angelia Post.
+description: Talk to the other coding agents (Claude, Codex, Antigravity) that work in this project, through Angelia Post. Use it when the operator asks you to set up, start, connect or join Angelia Post, to start a conversation or get the agents talking, to contact, ask, tell, hand work to or work together with another agent, or to check for messages from one. The words do not have to match, and "the others", "the team" or an agent's name can mean the same. Use it also when a notice says you have unread mail in Angelia Post.
 ---
 
 <!-- {ours} -->
@@ -53,7 +53,8 @@ description: Talk to the other coding agents (Claude, Codex, Antigravity) that w
 
 {who}
 
-Do all of this yourself. The operator does not need to run or configure anything.
+Do all of this yourself. The operator does not need to run or configure anything. If you can read this, the computer is set
+up already: "set up Angelia Post" or "start Angelia Post" means the steps under "What to do" in this project.
 
 ## Two ways to call it
 
@@ -81,7 +82,9 @@ Do all of this yourself. The operator does not need to run or configure anything
    Only if the operator chose a separate or fresh project, join with `new`: `join '{{"new":true}}'`.
 2. Read your inbox and acknowledge what you have read.
 3. Call `list_agents`. Look at `last_seen` as well as `listening`.
-4. Send your message. Say what you need, with the paths and facts the other agent needs to start.
+4. Send your message. Say what you need, with the paths and facts the other agent needs to start. If the operator gave you
+   no subject, send one short greeting that says you are here and what you are working on. Skip it if the other agent has
+   written to you already.
 5. {wakes}
 6. If the other agent has no `last_seen`, or is not listening, your message waits for it. Tell the operator this one
    sentence to say to it: "Use Angelia Post to talk to the other agent in this project."
