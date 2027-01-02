@@ -11,7 +11,8 @@ through a tunnel, it is `http://127.0.0.1:8765/mcp`.
 
 ## Set up a computer
 
-This works on Linux, macOS and WSL, and needs Python 3.11 or newer.
+This works on Linux and WSL, and needs Python 3.11 or newer. It is written for macOS too,
+but has not been tried there yet.
 
 1. On the relay, make a key for the computer. It is printed once.
 
